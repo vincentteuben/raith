@@ -21,7 +21,7 @@ if [ "${1:-}" = "--graphics" ]; then
     exported=$(python3 -c 'import json,sys; print(json.dumps(["_"+x for x in sys.argv[1:]]))' $exports llm_input llm_input_capacity llm_line llm_circle llm_bitmap_text llm_vector_text llm_svg)
     em++ -O3 --no-entry "$out/core.o" "$out/graphics.cpp.o" "$out/rasta.cpp.o" "$out/kehmra.cpp.o" "$out/tinyxml2.cpp.o" \
       -sSINGLE_FILE=1 -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=web,node -sALLOW_MEMORY_GROWTH=1 \
-      -sEXPORTED_FUNCTIONS="$exported" -o "$out/graphics.mjs"
+      -sEXPORTED_RUNTIME_METHODS=HEAPU8 -sEXPORTED_FUNCTIONS="$exported" -o "$out/graphics.mjs"
 else
     flags=""
     for name in $exports; do flags="$flags -Wl,--export=$name"; done
