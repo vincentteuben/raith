@@ -2,6 +2,8 @@
 #include "raith.h"
 #include <M5Unified.h>
 #include <esp_cache.h>
+#include <driver/ppa.h>
+#include <esp_log.h>
 #include <lgfx/v1/platforms/esp32p4/Panel_DSI.hpp>
 #include <stdlib.h>
 
@@ -14,6 +16,33 @@ class Tab5Framebuffer final : public Display {
     static constexpr size_t N=size_t(W)*H, Bytes=N*2;
     uint16_t* data=nullptr;
     mutable uint8_t* snapshot=nullptr;
+    ppa_client_handle_t fill_client=nullptr;
+    bool ppa_failed=false;
+    bool hardware_fill(int x,int y,int w,int h,uint32_t c) {
+        if(!fill_client || ppa_failed) return false;
+        ppa_fill_oper_config_t op{};
+        op.out.buffer=data;
+        op.out.buffer_size=Bytes;
+        op.out.pic_w=H; op.out.pic_h=W;
+        op.out.block_offset_x=H-y-h;
+        op.out.block_offset_y=x;
+        op.out.fill_cm=PPA_FILL_COLOR_MODE_RGB565;
+        op.fill_block_w=h; op.fill_block_h=w;
+        op.fill_argb_color.a=255;
+        op.fill_argb_color.r=((c>>11)&31)*255/31;
+        op.fill_argb_color.g=((c>>5)&63)*255/63;
+        op.fill_argb_color.b=(c&31)*255/31;
+        op.mode=PPA_TRANS_MODE_BLOCKING;
+        // IDF driver writes back and invalidates the output cache window
+        // before starting DMA; blocking mode waits for completion.
+        esp_err_t err=ppa_do_fill(fill_client,&op);
+        if(err!=ESP_OK){
+            ppa_failed=true;
+            ESP_LOGW("RAITH","PPA fill failed: %s; CPU fallback",esp_err_to_name(err));
+            return false;
+        }
+        return true;
+    }
     static size_t index(int x,int y){return size_t(x)*H+(H-1-y);}
 public:
     Tab5Framebuffer():Display(W,H,PixelFormat::RGB565) {
@@ -26,8 +55,13 @@ public:
            M5.Display.getColorDepth()!=lgfx::rgb565_nonswapped ||
            !cfg.buffer || (cfg.buffer_length && cfg.buffer_length<Bytes)) return;
         data=static_cast<uint16_t*>(cfg.buffer);
+        ppa_client_config_t client{};
+        client.oper_type=PPA_OPERATION_FILL;
+        client.max_pending_trans_num=1;
+        if(ppa_register_client(&client,&fill_client)!=ESP_OK) fill_client=nullptr;
     }
-    ~Tab5Framebuffer() override {free(snapshot);}
+    ~Tab5Framebuffer() override {if(fill_client)ppa_unregister_client(fill_client);free(snapshot);}
+    bool ppa_active() const {return fill_client && !ppa_failed;}
     Tab5Framebuffer(const Tab5Framebuffer&)=delete;
     Tab5Framebuffer& operator=(const Tab5Framebuffer&)=delete;
     bool valid() const {return data!=nullptr;}
@@ -39,6 +73,7 @@ public:
     }
     void clear(uint32_t c) override {
         if(!data) return;
+        if(hardware_fill(0,0,W,H,c)) return;
         if(uint8_t(c>>8)==uint8_t(c)) memset(data,uint8_t(c),Bytes);
         else for(size_t i=0;i<N;++i) data[i]=uint16_t(c);
     }
@@ -47,6 +82,7 @@ public:
         if(x<0){w+=x;x=0;} if(y<0){h+=y;y=0;}
         if(x>=W || y>=H || w<=0 || h<=0) return;
         if(w>W-x)w=W-x; if(h>H-y)h=H-y;
+        if(size_t(w)*h>=1024 && hardware_fill(x,y,w,h,c))return;
         for(int i=0;i<w;++i){
             auto p=data+index(x+i,y+h-1);
             for(int j=0;j<h;++j) p[j]=uint16_t(c);
