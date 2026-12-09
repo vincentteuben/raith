@@ -56,6 +56,7 @@ class Tab5Framebuffer final : public Display {
     ppa_client_handle_t rotate_client=nullptr;
     bool rotate_failed=false;
     bool native_pending=false;
+    int native_first_row=0,native_end_row=W;
     bool dma_failed=false;
     bool last_dma=false;
     bool native_dma_enabled=false;
@@ -160,10 +161,20 @@ public:
     bool clear_native_frame(uint16_t c) {
         return valid() && hardware_fill(0,0,W,H,c);
     }
+    // Native portrait row coordinates; the caller owns the complete staging frame.
+    bool clear_native_rows(uint16_t c,int first,int end) {
+        return valid() && first>=0 && first<=end && end<=W &&
+            (first==end || hardware_fill(first,0,end-first,H,c));
+    }
     void enable_native_dma(bool enabled){native_dma_enabled=enabled;}
     bool last_present_dma() const {return last_dma;}
-    void end_native_frame() {
+    // Rows outside this range must match the last successful presentation.
+    void end_native_frame() {end_native_rows(0,W);}
+    void end_native_rows(int first,int end) {
+        if(first<0 || first>end || end>W){first=0;end=W;}
+        if(native_pending){first=first<native_first_row?first:native_first_row;end=end>native_end_row?end:native_end_row;}
         native_pending=true;
+        native_first_row=first;native_end_row=end;
         for(auto& row:tiles)for(auto& t:row){t.initialized=true;t.dirty=true;}
     }
     bool rotation_active() const {return rotate_client && !rotate_failed;}
@@ -233,15 +244,18 @@ public:
         if(native_pending){
             // Native caller produced a complete frame. Copy contiguous memory,
             // not hundreds of tiles. Incremental callers retain the old path.
-            native_pending=false;
-            last_dma=native_dma_enabled && copy_native_dma();
-            if(!last_dma){
-                memcpy(scanout,data,Bytes);
-                auto err=esp_cache_msync(scanout,Bytes,ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
-                if(err!=ESP_OK)return err;
+            const size_t offset=size_t(native_first_row)*H;
+            const size_t bytes=size_t(native_end_row-native_first_row)*H*2;
+            last_dma=bytes==Bytes && native_dma_enabled && copy_native_dma();
+            if(bytes && !last_dma){
+                memcpy(scanout+offset,data+offset,bytes);
+                auto err=esp_cache_msync(scanout+offset,bytes,ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+                if(err!=ESP_OK){native_first_row=0;native_end_row=W;return err;}
             }
+            native_pending=false;
             for(auto& row:tiles)for(auto& t:row)t.dirty=false;
-            last_bytes=Bytes;last_tiles=TX*TY;
+            last_bytes=bytes;
+            last_tiles=bytes?TX*((native_end_row+T-1)/T-native_first_row/T):0;
             return ESP_OK;
         }
         // Copy final, composited tiles only. No clear of the live framebuffer.
