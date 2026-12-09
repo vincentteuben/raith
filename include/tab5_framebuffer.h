@@ -7,6 +7,9 @@
 #include <lgfx/v1/platforms/esp32p4/Panel_DSI.hpp>
 #include <stdlib.h>
 #include <esp_heap_caps.h>
+#include <esp_async_memcpy.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 
 // TAB5: logical landscape 1280x720, physical portrait 720x1280.
 // M5GFX rotation 1 maps (x,y) to (719-y,x). The DSI buffer is
@@ -52,6 +55,29 @@ class Tab5Framebuffer final : public Display {
     bool ppa_failed=false;
     ppa_client_handle_t rotate_client=nullptr;
     bool rotate_failed=false;
+    bool native_pending=false;
+    bool dma_failed=false;
+    bool last_dma=false;
+    async_memcpy_handle_t copy_client=nullptr;
+    SemaphoreHandle_t copy_done=nullptr;
+    static bool copy_callback(async_memcpy_handle_t,async_memcpy_event_t*,void* arg){
+        BaseType_t woken=pdFALSE;
+        xSemaphoreGiveFromISR(static_cast<SemaphoreHandle_t>(arg),&woken);
+        return woken==pdTRUE;
+    }
+    bool copy_native_dma(){
+        if(!copy_client || !copy_done || dma_failed)return false;
+        // The driver writes back the source and handles destination cache coherence.
+        auto err=esp_async_memcpy(copy_client,scanout,data,Bytes,copy_callback,copy_done);
+        if(err!=ESP_OK){
+            dma_failed=true;
+            ESP_LOGW("RAITH","DMA present rejected: %s; CPU fallback",esp_err_to_name(err));
+            return false;
+        }
+        // Never reuse either buffer while the DMA transaction is in flight.
+        xSemaphoreTake(copy_done,portMAX_DELAY);
+        return true;
+    }
     bool hardware_full_blit(const uint16_t* src) {
         if(!rotate_client || rotate_failed)return false;
         ppa_srm_oper_config_t op{};
@@ -119,12 +145,23 @@ public:
         if(ppa_register_client(&client,&fill_client)!=ESP_OK) fill_client=nullptr;
         client.oper_type=PPA_OPERATION_SRM;
         if(ppa_register_client(&client,&rotate_client)!=ESP_OK)rotate_client=nullptr;
+        copy_done=xSemaphoreCreateBinary();
+        async_memcpy_config_t config=ASYNC_MEMCPY_DEFAULT_CONFIG();
+        config.backlog=1;
+#if SOC_AXI_GDMA_SUPPORTED
+        if(copy_done && esp_async_memcpy_install_gdma_axi(&config,&copy_client)!=ESP_OK)copy_client=nullptr;
+#endif
     }
-    ~Tab5Framebuffer() override {if(rotate_client)ppa_unregister_client(rotate_client);if(fill_client)ppa_unregister_client(fill_client);free(snapshot);free(data);}
+    ~Tab5Framebuffer() override {if(copy_client)esp_async_memcpy_uninstall(copy_client);if(copy_done)vSemaphoreDelete(copy_done);if(rotate_client)ppa_unregister_client(rotate_client);if(fill_client)ppa_unregister_client(fill_client);free(snapshot);free(data);}
     // Native portrait staging buffer. Caller must overwrite the complete frame
     // before end_native_frame(); no other drawing calls while it is borrowed.
     uint16_t* begin_native_frame() {return valid()?data:nullptr;}
+    bool clear_native_frame(uint16_t c) {
+        return valid() && hardware_fill(0,0,W,H,c);
+    }
+    bool last_present_dma() const {return last_dma;}
     void end_native_frame() {
+        native_pending=true;
         for(auto& row:tiles)for(auto& t:row){t.initialized=true;t.dirty=true;}
     }
     bool rotation_active() const {return rotate_client && !rotate_failed;}
@@ -190,7 +227,21 @@ public:
     }
     esp_err_t present() {
         if(!data)return ESP_ERR_INVALID_STATE;
-        last_bytes=0;last_tiles=0;
+        last_bytes=0;last_tiles=0;last_dma=false;
+        if(native_pending){
+            // Native caller produced a complete frame. Copy contiguous memory,
+            // not hundreds of tiles. Incremental callers retain the old path.
+            native_pending=false;
+            last_dma=copy_native_dma();
+            if(!last_dma){
+                memcpy(scanout,data,Bytes);
+                auto err=esp_cache_msync(scanout,Bytes,ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+                if(err!=ESP_OK)return err;
+            }
+            for(auto& row:tiles)for(auto& t:row)t.dirty=false;
+            last_bytes=Bytes;last_tiles=TX*TY;
+            return ESP_OK;
+        }
         // Copy final, composited tiles only. No clear of the live framebuffer.
         // Flush each changed physical row band once; unchanged bands untouched.
         for(int ty=0;ty<TY;++ty){
