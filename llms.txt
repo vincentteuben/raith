@@ -1,12 +1,16 @@
 # RAITH LLM
 
-> Open-source RGB565 virtual display for interactive applications. ABI v1.
+> Open-source RGB565 virtual display for interactive applications. ABI v1. No server required.
 
-- [LLM programming guide](llm/README.md): authoritative runtime API, colors, input, and deployment.
-- [Example application](llm/example.mjs): a runnable reference game.
-- [Runtime](llm/runtime.mjs): JavaScript host interface.
-- [Agent instructions](AGENTS.md): generation and validation rules.
+## Start here (serverless)
 
-- [Original animated crown application](llm/crown.mjs): real KEHMRA SVG rendering.
-- [MCP host](llm/mcp/README.md): call raith_crown or raith_maze when connected.
-- [Graphics build artifacts](https://github.com/vincentteuben/raith/actions/workflows/llm.yml): self-contained WASM runtime and MCP UI.
+- [RAITH standalone HTML](https://github.com/vincentteuben/raith/releases/download/llm-preview/raith-llm.html): real RAITH + RASTA + KEHMRA WASM, original moving crown, keyboard and touch, all embedded.
+- [Minimal WASM probe](https://github.com/vincentteuben/raith/releases/download/llm-preview/wasm-probe.html): test actual WebAssembly execution in a host.
+- [Builds](https://github.com/vincentteuben/raith/actions/workflows/llm.yml): use the latest successful build if release assets are unavailable.
+- [Serverless guide](llm/standalone/README.md): how to open, modify and test the single HTML file.
+- [Programming guide](llm/README.md): ABI and JavaScript API.
+- [Agent instructions](AGENTS.md)
+- [Original crown application](llm/crown.mjs)
+- [Optional MCP host](llm/mcp/README.md): NOT required for standalone operation.
+
+A chat host must actually support running the downloaded HTML and WebAssembly. A GitHub link is not execution permission. If the host cannot execute it, provide the real file or release link and state the limitation. Never substitute another renderer or claim an unexecuted preview works.

@@ -83,3 +83,7 @@ The graphics build now embeds WASM in graphics.mjs (no separate graphics.wasm fe
 Use createRaith(canvas,{graphics:true,graphicsFactory}) with the imported default factory when bundling.
 The RAITH LLM graphics Actions workflow publishes the runtime and self-contained MCP UI as a downloadable build artifact after smoke tests. Run node llm/graphics-test.mjs after the graphics build.
 The MCP adapter also exposes raith_crown, a bounded scene using the pinned original SVG, with arrow/touch interaction. A registered reachable MCP Apps host with WASM permission is still required; GitHub does not install it in ChatGPT.
+
+## Preferred serverless distribution
+
+See [standalone/README.md](standalone/README.md). The rolling release bundles the full graphics stack and crown in a single HTML file, tested offline in Chromium by CI. The earlier HTTP and MCP examples remain optional.

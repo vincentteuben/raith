@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>WASM acceptance probe</title>
+<canvas width="320" height="100" aria-label="WebAssembly probe"></canvas><p id="result">Testing WASM…</p>
+<script>
+(async()=>{
+ const result=document.querySelector("#result");
+ try{
+  // Genuine minimal WASM binary exporting answer(), returning i32 42.
+  const bytes=new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,127,3,2,1,0,7,10,1,6,97,110,115,119,101,114,0,0,10,6,1,4,0,65,42,11]);
+  const {instance}=await WebAssembly.instantiate(bytes);
+  const answer=instance.exports.answer();
+  if(answer!==42)throw Error("Unexpected result "+answer);
+  const ctx=document.querySelector("canvas").getContext("2d");
+  ctx.fillStyle="#16803d";ctx.fillRect(0,0,320,100);
+  ctx.fillStyle="white";ctx.font="24px sans-serif";ctx.fillText("WASM PASS: "+answer,30,58);
+  result.dataset.state="pass";result.textContent="PASS: actual WebAssembly returned "+answer;
+ }catch(error){result.dataset.state="fail";result.textContent="FAIL: "+error.message;}
+})();
+</script></html>

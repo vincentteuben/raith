@@ -56,3 +56,7 @@ The `LLM` target exposes a stable WASM framebuffer ABI and JavaScript applicatio
 Run `sh llm/build.sh`, then serve `.pio/build/LLM` locally. See [LLM programming guide](llm/README.md),
 [llms.txt](llms.txt) and [AGENTS.md](AGENTS.md). Optional RASTA/KEHMRA graphics build: `sh llm/build.sh --graphics`.
 The [experimental MCP adapter](llm/mcp/README.md) accepts generated maze layouts; it is not deployed or verified in ChatGPT.
+
+### Serverless LLM preview (preferred)
+
+Download [raith-llm.html](https://github.com/vincentteuben/raith/releases/download/llm-preview/raith-llm.html) after the successful main-branch workflow and open it directly in a browser. All graphics WASM and the crown are embedded. See [serverless guide](llm/standalone/README.md). ChatGPT preview support must be tested separately.

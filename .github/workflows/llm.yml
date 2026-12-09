@@ -6,9 +6,14 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: raith-llm-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   graphics:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,6 +25,10 @@ jobs:
       - run: sh llm/build.sh && node llm/test.mjs
       - run: sh llm/build.sh --graphics && node llm/graphics-test.mjs
       - run: npm install && npm run build
+        working-directory: llm/standalone
+      - run: npx playwright install --with-deps chromium && npm test
+        working-directory: llm/standalone
+      - run: npm install && npm run build
         working-directory: llm/mcp
       - uses: actions/upload-artifact@v4
         with:
@@ -28,5 +37,15 @@ jobs:
             .pio/build/LLM/*.mjs
             .pio/build/LLM/*.wasm
             .pio/build/LLM/index.html
+            .pio/build/LLM/raith-llm.html
+            .pio/build/LLM/wasm-probe.html
             llm/mcp/dist/index.html
           include-hidden-files: true
+      - name: Publish serverless preview files
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view llm-preview >/dev/null 2>&1 || gh release create llm-preview --target "$GITHUB_SHA" --title "RAITH LLM serverless preview" --prerelease --notes "Rolling, tested LLM browser preview. No server required."
+          gh release upload llm-preview .pio/build/LLM/raith-llm.html .pio/build/LLM/wasm-probe.html --clobber
+          gh release edit llm-preview --notes "Built from $GITHUB_SHA. Open raith-llm.html locally; wasm-probe.html checks a host's WebAssembly support. Chat client execution is not guaranteed."

@@ -4,3 +4,7 @@
 llm/mcp/node_modules/
 llm/mcp/dist/
 llm/mcp/wasm.generated.mjs
+
+llm/standalone/node_modules/
+llm/standalone/dist/
+llm/standalone/graphics.generated.mjs
