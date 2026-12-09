@@ -64,6 +64,7 @@ class Tab5Framebuffer final : public Display {
     SemaphoreHandle_t work_ready=nullptr,work_done=nullptr;
     TaskHandle_t worker=nullptr;
     bool in_flight=false,stop_worker=false;
+    unsigned pipeline_chunk=16384,pipeline_pause=80;
     esp_err_t worker_result=ESP_OK;
     static void worker_entry(void* arg){
         auto self=static_cast<Tab5Framebuffer*>(arg);
@@ -77,8 +78,16 @@ class Tab5Framebuffer final : public Display {
             // Producer has already written back the submitted source.
             auto err=esp_cache_msync(const_cast<uint16_t*>(self->queued),Bytes,ESP_CACHE_MSYNC_FLAG_DIR_M2C);
             if(err==ESP_OK){
-                memcpy(self->scanout,self->queued,Bytes);
-                err=esp_cache_msync(self->scanout,Bytes,ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+                auto* dst=reinterpret_cast<uint8_t*>(self->scanout);
+                auto* src=reinterpret_cast<const uint8_t*>(self->queued);
+                for(size_t offset=0;offset<Bytes;offset+=self->pipeline_chunk){
+                    size_t n=Bytes-offset;
+                    if(n>self->pipeline_chunk)n=self->pipeline_chunk;
+                    memcpy(dst+offset,src+offset,n);
+                    err=esp_cache_msync(dst+offset,n,ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+                    if(err!=ESP_OK)break;
+                    if(offset+n<Bytes && self->pipeline_pause)delayMicroseconds(self->pipeline_pause);
+                }
             }
             self->worker_result=err;
             xSemaphoreGive(self->work_done);
@@ -193,9 +202,10 @@ public:
     uint16_t* begin_native_frame() {return valid()?data:nullptr;}
     // Opt-in native-only mode: acquire, overwrite the entire frame, submit.
     // No logical drawing or synchronous present until disable_native_pipeline.
-    bool enable_native_pipeline(){
+    bool enable_native_pipeline(unsigned chunk=16384,unsigned pause_us=80){
         if(worker)return true;
-        if(!valid() || native_pending)return false;
+        if(!valid() || native_pending || chunk<128 || chunk%128)return false;
+        pipeline_chunk=chunk;pipeline_pause=pause_us;
         spare=static_cast<uint16_t*>(heap_caps_aligned_alloc(128,Bytes,MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
         if(!spare)return false;
         work_ready=xSemaphoreCreateBinary();
