@@ -1,0 +1,8 @@
+# RAITH LLM
+
+> Open-source RGB565 virtual display for interactive applications. ABI v1.
+
+- [LLM programming guide](llm/README.md): authoritative runtime API, colors, input, and deployment.
+- [Example application](llm/example.mjs): a runnable reference game.
+- [Runtime](llm/runtime.mjs): JavaScript host interface.
+- [Agent instructions](AGENTS.md): generation and validation rules.

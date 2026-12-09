@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+const {instance}=await WebAssembly.instantiate(await readFile(new URL("../.pio/build/LLM/raith.wasm",import.meta.url)),{});
+const e=instance.exports;e.__wasm_call_ctors();
+assert.equal(e.llm_version(),1);assert.equal(e.llm_width(),800);assert.equal(e.llm_height(),480);
+e.llm_clear(0xffff);assert.equal(e.llm_get_pixel(799,479),0xffff);
+e.llm_rect(-2,-2,4,4,0xf800);assert.equal(e.llm_get_pixel(0,0),0xf800);assert.equal(e.llm_get_pixel(2,2),0xffff);
+e.llm_pixel(5,7,0x07e0);
+const b=new Uint8Array(e.memory.buffer,e.llm_pixels(),800*480*2);
+assert.deepEqual([...b.slice((7*800+5)*2,(7*800+5)*2+2)],[7,224]);
+e.llm_rect(2147483647,0,2147483647,5,0);
+e.llm_pointer(10,30,40,1);assert.equal(e.llm_contact_count(),1);assert.equal(e.llm_contact(0,2),40);
+e.llm_pointer(10,30,40,0);assert.equal(e.llm_contact_count(),0);
+e.llm_keys(5);assert.equal(e.llm_key_state(),5);e.llm_reset_input();assert.equal(e.llm_key_state(),0);
+console.log("RAITH LLM ABI v1 smoke test PASS");

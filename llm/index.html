@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RAITH LLM</title>
+<style>body{margin:0;background:#111;color:#fff;font:14px system-ui;display:grid;place-items:center;min-height:100dvh}main{max-width:800px;width:100%;text-align:center}canvas{width:100%;height:auto;touch-action:none;outline:1px solid #555;display:block}p{padding:0 12px}</style>
+<main><canvas aria-label="Interactive RAITH maze, use arrow keys or touch"></canvas><p id="status">Loading RAITH LLM…</p></main>
+<script type="module">
+import {createRaith} from "./runtime.mjs";
+import app from "./example.mjs";
+try{
+ const graphics=new URLSearchParams(location.search).has("graphics");
+ const gpu=await createRaith(document.querySelector("canvas"),{graphics});
+ gpu.run(app);
+ document.querySelector("#status").textContent="Click the display, then use arrow keys or touch. RAITH LLM v1.";
+}catch(e){document.querySelector("#status").textContent=String(e);console.error(e);}
+</script></html>
