@@ -11,3 +11,5 @@ State whether the optional graphics build is required. Validate with the target'
 Do not claim an app has executed in a chat unless a connected RAITH host actually executed it.
 
 For MCP-hosted output, call `raith_maze` if available with a valid 20-column by 11-row layout. Do not supply arbitrary executable code to the MCP adapter; other app types require a new bounded runtime format or a reviewed local ES module.
+
+For the original KEHMRA crown, call raith_crown if connected; otherwise use llm/crown.mjs with the graphics build. Never claim an unregistered host has executed it.

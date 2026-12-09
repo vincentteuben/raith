@@ -8,6 +8,7 @@ From the repository root:
 
 ```sh
 sh llm/build.sh
+sh llm/build.sh --graphics
 cd llm/mcp
 npm install
 npm run build
@@ -18,10 +19,10 @@ The server listens locally at http://127.0.0.1:3001/mcp. For ChatGPT use a
 supported developer/plugin setup and a reachable HTTPS endpoint, with
 appropriate deployment authentication and transport security. Do not expose
 an unauthenticated development server to the Internet. Connect the server,
-call raith_maze, and verify that the host permits inline WebAssembly
+call raith_maze or raith_crown, and verify that the host permits inline WebAssembly
 instantiation. The host may block WASM through its sandbox/CSP; no bypass is
 attempted. This adapter is experimental and has not been tested with ChatGPT.
-It supports generated maze layouts only, not arbitrary generated games.
+It supports generated maze layouts and the fixed original KEHMRA crown via raith_crown, not arbitrary generated games. Both binaries are embedded in the UI; the graphics build requires Emscripten.
 
 See https://developers.openai.com/plugins/build/app-quickstart for host setup
 and https://apps.extensions.modelcontextprotocol.io/api/documents/Quickstart.html

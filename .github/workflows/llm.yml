@@ -1,0 +1,32 @@
+name: RAITH LLM graphics
+on:
+  push:
+    branches: [main]
+    tags: ['v*', 'V*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  graphics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: '4.0.10'
+      - run: sh llm/build.sh && node llm/test.mjs
+      - run: sh llm/build.sh --graphics && node llm/graphics-test.mjs
+      - run: npm install && npm run build
+        working-directory: llm/mcp
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raith-llm-graphics
+          path: |
+            .pio/build/LLM/*.mjs
+            .pio/build/LLM/*.wasm
+            .pio/build/LLM/index.html
+            llm/mcp/dist/index.html
+          include-hidden-files: true

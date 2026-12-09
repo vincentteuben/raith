@@ -19,7 +19,7 @@ The optional graphics build requires activated Emscripten and Git:
 sh llm/build.sh --graphics
 ```
 
-Open http://localhost:8080/?graphics. This includes RASTA and KEHMRA (pinned dependencies).
+Open http://localhost:8080/?graphics or http://localhost:8080/?crown for the original animated KEHMRA crown. This includes RASTA and KEHMRA (pinned dependencies).
 The PlatformIO equivalent is `pio run -e LLM -t llm_graphics`.
 
 ## Application contract v1
@@ -76,3 +76,10 @@ The sample is a maze collector, not a complete Pac-Man clone. Native application
 ## Smoke test
 
 After building the core: `node llm/test.mjs` (Node.js 18+).
+
+## Portable graphics and chat integration
+
+The graphics build now embeds WASM in graphics.mjs (no separate graphics.wasm fetch).
+Use createRaith(canvas,{graphics:true,graphicsFactory}) with the imported default factory when bundling.
+The RAITH LLM graphics Actions workflow publishes the runtime and self-contained MCP UI as a downloadable build artifact after smoke tests. Run node llm/graphics-test.mjs after the graphics build.
+The MCP adapter also exposes raith_crown, a bounded scene using the pinned original SVG, with arrow/touch interaction. A registered reachable MCP Apps host with WASM permission is still required; GitHub does not install it in ChatGPT.

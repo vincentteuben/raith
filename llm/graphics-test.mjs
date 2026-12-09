@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import create from "../.pio/build/LLM/graphics.mjs";
+import {createCrown} from "./crown.mjs";
+const m=await create();
+assert.equal(m._llm_version(),1);
+const gpu={graphics:true,keys:()=>0,contacts:()=>[],clear:c=>m._llm_clear(c),svg:s=>{const b=new TextEncoder().encode(s);assert.ok(b.length<m._llm_input_capacity());m.HEAPU8.set(b,m._llm_input());return m._llm_svg(b.length);}};
+const app=createCrown();app.frame(gpu,0);
+const frame=()=>Buffer.from(m.HEAPU8.slice(m._llm_pixels(),m._llm_pixels()+800*480*2));
+const first=frame();assert.equal(m._llm_get_pixel(0,0),65535);assert.ok(first.some(b=>b!==255));
+for(let i=0;i<60;i++)app.frame(gpu,.1);
+assert.notDeepEqual(frame(),first);console.log("RAITH KEHMRA crown graphics smoke test PASS");

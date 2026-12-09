@@ -26,6 +26,9 @@ function createServer(){
         }
         return {content:[{type:"text",text:"RAITH interactive maze ready."}],structuredContent:{maze}};
     });
+    registerAppTool(server,"raith_crown",{
+        title:"RAITH animated KEHMRA crown",description:"Render the original KEHMRA crown on the real RAITH RGB565 WASM framebuffer. Interactive arrow keys and touch. No model-supplied executable code.",inputSchema:{},annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false},_meta:{ui:{resourceUri:uri}}
+    },async()=>({content:[{type:"text",text:"RAITH crown scene ready; rendering requires a compatible WASM host."}],structuredContent:{scene:"crown"}}));
     return server;
 }
 const http=express();

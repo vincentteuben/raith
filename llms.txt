@@ -6,3 +6,7 @@
 - [Example application](llm/example.mjs): a runnable reference game.
 - [Runtime](llm/runtime.mjs): JavaScript host interface.
 - [Agent instructions](AGENTS.md): generation and validation rules.
+
+- [Original animated crown application](llm/crown.mjs): real KEHMRA SVG rendering.
+- [MCP host](llm/mcp/README.md): call raith_crown or raith_maze when connected.
+- [Graphics build artifacts](https://github.com/vincentteuben/raith/actions/workflows/llm.yml): self-contained WASM runtime and MCP UI.

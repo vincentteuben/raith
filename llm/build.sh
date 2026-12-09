@@ -20,7 +20,7 @@ if [ "${1:-}" = "--graphics" ]; then
     done
     exported=$(python3 -c 'import json,sys; print(json.dumps(["_"+x for x in sys.argv[1:]]))' $exports llm_input llm_input_capacity llm_line llm_circle llm_bitmap_text llm_vector_text llm_svg)
     em++ -O3 --no-entry "$out/core.o" "$out/graphics.cpp.o" "$out/rasta.cpp.o" "$out/kehmra.cpp.o" "$out/tinyxml2.cpp.o" \
-      -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=web,node -sALLOW_MEMORY_GROWTH=1 \
+      -sSINGLE_FILE=1 -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=web,node -sALLOW_MEMORY_GROWTH=1 \
       -sEXPORTED_FUNCTIONS="$exported" -o "$out/graphics.mjs"
 else
     flags=""
@@ -29,5 +29,5 @@ else
       -fno-threadsafe-statics -nostdlib -DRAITH_LLM_FREESTANDING -Illm/freestanding -Iinclude -I"$contracts" \
       src/llm.cpp -Wl,--no-entry -Wl,--export-memory -Wl,--export=__wasm_call_ctors $flags -o "$out/raith.wasm"
 fi
-cp llm/index.html llm/runtime.mjs llm/example.mjs "$out/"
+cp llm/index.html llm/runtime.mjs llm/example.mjs llm/crown.mjs "$out/"
 echo "RAITH LLM target built: $out"

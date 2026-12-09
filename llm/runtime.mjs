@@ -1,10 +1,10 @@
 // RAITH LLM v1: trusted local applications, no eval or dynamic code injection.
 export const Keys=Object.freeze({LEFT:1,RIGHT:2,UP:4,DOWN:8,A:16,B:32});
 export function rgb(r,g,b){return ((r&248)<<8)|((g&252)<<3)|(b>>3);}
-export async function createRaith(canvas,{graphics=false,wasmBytes=null}={}){
+export async function createRaith(canvas,{graphics=false,wasmBytes=null,graphicsFactory=null}={}){
     let api,heap;
     if(graphics){
-        const {default:create}=await import(/* @vite-ignore */ new URL("./graphics.mjs",import.meta.url).href);
+        const create=graphicsFactory||(await import(/* @vite-ignore */ new URL("./graphics.mjs",import.meta.url).href)).default;
         const module=await create();
         api=new Proxy({}, {get:(_,key)=>module["_"+key]});
         heap=()=>module.HEAPU8;

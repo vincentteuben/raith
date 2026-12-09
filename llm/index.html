@@ -6,10 +6,12 @@
 <script type="module">
 import {createRaith} from "./runtime.mjs";
 import app from "./example.mjs";
+import {createCrown} from "./crown.mjs";
 try{
- const graphics=new URLSearchParams(location.search).has("graphics");
+ const params=new URLSearchParams(location.search);
+ const crown=params.has("crown"),graphics=crown||params.has("graphics");
  const gpu=await createRaith(document.querySelector("canvas"),{graphics});
- gpu.run(app);
+ gpu.run(crown?createCrown():app);
  document.querySelector("#status").textContent="Click the display, then use arrow keys or touch. RAITH LLM v1.";
 }catch(e){document.querySelector("#status").textContent=String(e);console.error(e);}
 </script></html>
