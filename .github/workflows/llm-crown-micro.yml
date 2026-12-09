@@ -1,0 +1,33 @@
+name: RAITH LLM Crown Micro
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  crown:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang lld
+      - run: sh llm/build.sh --crown-micro
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raith-crown-micro
+          path: |
+            .pio/build/LLM/crown-micro/raith-crown.wasm
+            .pio/build/LLM/crown-micro/raith-crown.b64
+            .pio/build/LLM/crown-micro/raith-crown.html
+            .pio/build/LLM/crown-micro/manifest.json
+          include-hidden-files: true
+      - name: Publish tested micro crown
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view llm-crown-micro >/dev/null 2>&1 || gh release create llm-crown-micro --target "$GITHUB_SHA" --title "RAITH freestanding KEHMRA crown" --prerelease --notes "Tested zero-import crown runtime."
+          gh release upload llm-crown-micro .pio/build/LLM/crown-micro/raith-crown.wasm .pio/build/LLM/crown-micro/raith-crown.b64 .pio/build/LLM/crown-micro/raith-crown.html .pio/build/LLM/crown-micro/manifest.json --clobber
+          gh release edit llm-crown-micro --notes "Built from $GITHUB_SHA. Original SVG compiled to KEHMRA commands. No Emscripten or runtime imports."

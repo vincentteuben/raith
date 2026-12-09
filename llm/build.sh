@@ -1,5 +1,8 @@
 #!/bin/sh
 set -eu
+if [ "${1:-}" = "--crown-micro" ]; then
+    exec sh "$(dirname "$0")/crown-micro/build.sh"
+fi
 if [ "${1:-}" = "--micro" ]; then
     exec sh "$(dirname "$0")/micro/build.sh"
 fi

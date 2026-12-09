@@ -1,0 +1,6 @@
+#pragma once
+#include <stddef.h>
+namespace std { struct nothrow_t {}; inline constexpr nothrow_t nothrow{}; }
+void* operator new(size_t,const std::nothrow_t&) noexcept;
+void operator delete(void*) noexcept;
+void operator delete(void*,size_t) noexcept;
