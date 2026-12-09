@@ -1,5 +1,8 @@
 #!/bin/sh
 set -eu
+if [ "${1:-}" = "--micro" ]; then
+    exec sh "$(dirname "$0")/micro/build.sh"
+fi
 cd "$(dirname "$0")/.."
 out=.pio/build/LLM
 contracts=.pio/llm-contracts

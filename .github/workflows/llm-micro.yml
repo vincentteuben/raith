@@ -1,0 +1,20 @@
+name: RAITH LLM Micro
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  micro:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang lld
+      - run: sh llm/build.sh --micro
+      - run: node llm/micro/test.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raith-llm-micro
+          path: .pio/build/LLM/micro/
+          include-hidden-files: true

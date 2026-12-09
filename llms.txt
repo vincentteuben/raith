@@ -2,6 +2,10 @@
 
 > Open-source RGB565 virtual display for interactive applications. ABI v1. No server required.
 
+## Micro target (freestanding RAITH hardware only)
+
+- [RAITH LLM Micro](llm/micro/README.md): direct Clang/LLD, zero WASM imports, small Base64 payload. Run `sh llm/build.sh --micro` and `node llm/micro/test.mjs`; CI artifact `raith-llm-micro`. This target does not render the original KEHMRA crown.
+
 ## Start here (serverless)
 
 - [RAITH inline fragment](https://github.com/vincentteuben/raith/releases/download/llm-preview/raith-inline.html): same actual graphics runtime and crown in a classic-script HTML fragment (no module loader, external assets or server). Use for hosts with an authorized exact-file or HTML embedding capability.
