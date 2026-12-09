@@ -6,15 +6,47 @@
 #include <esp_log.h>
 #include <lgfx/v1/platforms/esp32p4/Panel_DSI.hpp>
 #include <stdlib.h>
+#include <esp_heap_caps.h>
 
 // TAB5: logical landscape 1280x720, physical portrait 720x1280.
 // M5GFX rotation 1 maps (x,y) to (719-y,x). The DSI buffer is
 // native little-endian RGB565. The public Display contract remains logical
 // big-endian RGB565; pixels() materializes a snapshot only if requested.
+// A lazy-clear staging surface commits only dirty 32x32 physical tiles.
+// This avoids presenting a blank intermediate frame; it is not VSYNC page flipping.
 class Tab5Framebuffer final : public Display {
     static constexpr int W=1280,H=720;
     static constexpr size_t N=size_t(W)*H, Bytes=N*2;
+    // Physical layout in both buffers; only scanout is read by the LCD.
+    static constexpr int T=32, TX=(H+T-1)/T, TY=(W+T-1)/T;
+    struct Tile { bool initialized=false, dirty=true; };
+    Tile tiles[TY][TX]{};
     uint16_t* data=nullptr;
+    uint16_t* scanout=nullptr;
+    uint16_t background=0;
+    size_t last_bytes=0;
+    unsigned last_tiles=0;
+    static int smaller(int a,int b){return a<b?a:b;}
+    void init_tile(int tx,int ty){
+        auto& t=tiles[ty][tx];
+        if(t.initialized)return;
+        int x=tx*T,y=ty*T, w=smaller(T,H-x),h=smaller(T,W-y);
+        for(int j=0;j<h;++j){
+            auto p=data+size_t(y+j)*H+x;
+            if(uint8_t(background>>8)==uint8_t(background))memset(p,uint8_t(background),size_t(w)*2);
+            else for(int i=0;i<w;++i)p[i]=background;
+        }
+        t.initialized=true;
+    }
+    void touch(int x,int y,int w,int h){
+        // Logical rectangle mapped to physical portrait tiles.
+        int px=H-y-h,py=x;
+        for(int ty=py/T;ty<=(py+w-1)/T;++ty)
+            for(int tx=px/T;tx<=(px+h-1)/T;++tx){
+                init_tile(tx,ty);
+                tiles[ty][tx].dirty=true;
+            }
+    }
     mutable uint8_t* snapshot=nullptr;
     ppa_client_handle_t fill_client=nullptr;
     bool ppa_failed=false;
@@ -54,34 +86,45 @@ public:
         if(pc.panel_width!=H || pc.panel_height!=W || pc.offset_rotation!=0 ||
            M5.Display.getColorDepth()!=lgfx::rgb565_nonswapped ||
            !cfg.buffer || (cfg.buffer_length && cfg.buffer_length<Bytes)) return;
-        data=static_cast<uint16_t*>(cfg.buffer);
+        scanout=static_cast<uint16_t*>(cfg.buffer);
+        data=static_cast<uint16_t*>(heap_caps_aligned_alloc(128,Bytes,MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        if(!data)return;
         ppa_client_config_t client{};
         client.oper_type=PPA_OPERATION_FILL;
         client.max_pending_trans_num=1;
         if(ppa_register_client(&client,&fill_client)!=ESP_OK) fill_client=nullptr;
     }
-    ~Tab5Framebuffer() override {if(fill_client)ppa_unregister_client(fill_client);free(snapshot);}
+    ~Tab5Framebuffer() override {if(fill_client)ppa_unregister_client(fill_client);free(snapshot);free(data);}
     bool ppa_active() const {return fill_client && !ppa_failed;}
     Tab5Framebuffer(const Tab5Framebuffer&)=delete;
     Tab5Framebuffer& operator=(const Tab5Framebuffer&)=delete;
-    bool valid() const {return data!=nullptr;}
+    bool valid() const {return data && scanout;}
+    size_t presented_bytes() const {return last_bytes;}
+    unsigned presented_tiles() const {return last_tiles;}
     void set_pixel(int x,int y,uint32_t c) override {
-        if(data && x>=0 && x<W && y>=0 && y<H) data[index(x,y)]=uint16_t(c);
+        if(data && x>=0 && x<W && y>=0 && y<H) {
+            touch(x,y,1,1);data[index(x,y)]=uint16_t(c);
+        }
     }
     uint32_t get_pixel(int x,int y) const override {
-        return data && x>=0 && x<W && y>=0 && y<H ? data[index(x,y)] : 0;
+        if(!data || x<0 || x>=W || y<0 || y>=H)return 0;
+        return tiles[x/T][(H-1-y)/T].initialized ? data[index(x,y)] : background;
     }
     void clear(uint32_t c) override {
         if(!data) return;
-        if(hardware_fill(0,0,W,H,c)) return;
-        if(uint8_t(c>>8)==uint8_t(c)) memset(data,uint8_t(c),Bytes);
-        else for(size_t i=0;i<N;++i) data[i]=uint16_t(c);
+        const bool changed=background!=uint16_t(c);
+        background=uint16_t(c);
+        for(auto& row:tiles)for(auto& t:row){
+            if(changed || t.initialized)t.dirty=true;
+            t.initialized=false;
+        }
     }
     void fill_rect(int x,int y,int w,int h,uint32_t c) override {
         if(!data || w<=0 || h<=0) return;
         if(x<0){w+=x;x=0;} if(y<0){h+=y;y=0;}
         if(x>=W || y>=H || w<=0 || h<=0) return;
         if(w>W-x)w=W-x; if(h>H-y)h=H-y;
+        touch(x,y,w,h);
         if(size_t(w)*h>=1024 && hardware_fill(x,y,w,h,c))return;
         for(int i=0;i<w;++i){
             auto p=data+index(x+i,y+h-1);
@@ -95,6 +138,7 @@ public:
         int i0=x<0?-x:0,j0=y<0?-y:0,i1=w,j1=h;
         if(i1>W-x)i1=W-x; if(j1>H-y)j1=H-y;
         if(i0>=i1 || j0>=j1)return;
+        touch(x+i0,y+j0,i1-i0,j1-j0);
         for(int i=i0;i<i1;++i){
             auto dst=data+index(x+i,y+j1-1);
             for(int j=j1-1;j>=j0;--j) *dst++=src[size_t(j)*w+i];
@@ -105,13 +149,39 @@ public:
         if(!snapshot)snapshot=static_cast<uint8_t*>(ps_malloc(Bytes));
         if(!snapshot)return nullptr;
         for(int y=0;y<H;++y)for(int x=0;x<W;++x){
-            uint16_t c=data[index(x,y)];auto p=snapshot+2*(size_t(y)*W+x);
+            uint16_t c=uint16_t(get_pixel(x,y));auto p=snapshot+2*(size_t(y)*W+x);
             p[0]=uint8_t(c>>8);p[1]=uint8_t(c);
         }
         return snapshot;
     }
     esp_err_t present() {
         if(!data)return ESP_ERR_INVALID_STATE;
-        return esp_cache_msync(data,Bytes,ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+        last_bytes=0;last_tiles=0;
+        // Copy final, composited tiles only. No clear of the live framebuffer.
+        // Flush each changed physical row band once; unchanged bands untouched.
+        for(int ty=0;ty<TY;++ty){
+            bool changed=false;
+            int y=ty*T,h=smaller(T,W-y);
+            for(int tx=0;tx<TX;++tx){
+                auto& t=tiles[ty][tx];
+                if(!t.dirty)continue;
+                int x=tx*T,w=smaller(T,H-x);
+                for(int j=0;j<h;++j){
+                    auto dst=scanout+size_t(y+j)*H+x;
+                    if(t.initialized)memcpy(dst,data+size_t(y+j)*H+x,size_t(w)*2);
+                    else if(uint8_t(background>>8)==uint8_t(background))memset(dst,uint8_t(background),size_t(w)*2);
+                    else for(int i=0;i<w;++i)dst[i]=background;
+                }
+                last_bytes+=size_t(w)*h*2;++last_tiles;
+                changed=true;
+            }
+            if(changed){
+                auto err=esp_cache_msync(scanout+size_t(y)*H,size_t(h)*H*2,
+                    ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+                if(err!=ESP_OK)return err;
+                for(auto& t:tiles[ty])t.dirty=false;
+            }
+        }
+        return ESP_OK;
     }
 };
