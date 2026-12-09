@@ -1,0 +1,18 @@
+<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>RAITH</title>
+<style>body{margin:0;background:#000;display:grid;place-items:center;height:100dvh}canvas{width:min(100vw,166.67dvh);height:auto;touch-action:none}</style>
+<canvas width="800" height="480"></canvas><script type="module">
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),image=ctx.createImageData(800,480);
+const {instance}=await WebAssembly.instantiateStreaming(fetch('raith.wasm'),{env:{_ZdlPv:()=>{},_ZdlPvm:()=>{}}});
+const e=instance.exports;
+if(e._initialize)e._initialize();
+for(const name of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,p=>{
+ if(name==='pointerdown')canvas.setPointerCapture(p.pointerId);
+ if(name==='pointermove'&&!p.buttons)return;
+ const r=canvas.getBoundingClientRect();
+ e.pointer(p.pointerId,Math.floor((p.clientX-r.left)*800/r.width),Math.floor((p.clientY-r.top)*480/r.height),+(name==='pointerdown'||name==='pointermove'));
+});
+function draw(){e.frame();const b=new Uint8Array(e.memory.buffer,e.pixels(),800*480*2);
+for(let i=0;i<800*480;i++){const c=(b[i*2]<<8)|b[i*2+1];image.data[i*4]=((c>>11)&31)*255/31;image.data[i*4+1]=((c>>5)&63)*255/63;image.data[i*4+2]=(c&31)*255/31;image.data[i*4+3]=255;}
+ctx.putImageData(image,0,0);requestAnimationFrame(draw);}
+draw();
+</script>
