@@ -31,7 +31,10 @@ if not candidates or not any((p / "include" / "SDL3" / "SDL.h").is_file() for p 
 sdk = next((p for p in candidates if (p / "include" / "SDL3" / "SDL.h").is_file() and (p / "lib" / "libSDL3.dll.a").is_file()), None)
 if sdk is None:
     raise RuntimeError("SDL3 MinGW SDK not found for " + arch + ": " + str(search))
-env.Append(CPPPATH=[str(sdk / "include")], LIBPATH=[str(sdk / "lib")], LIBS=["SDL3"])
+env.Append(CPPPATH=[str(sdk / "include")])
+# Pass the import archive as a SCons File node, preserving its full path.
+# A bare library name would be converted to -lSDL3.
+env.Append(LIBS=[env.File(str(sdk / "lib" / "libSDL3.dll.a"))])
 dll = sdk / "bin" / "SDL3.dll"
 if not dll.is_file():
     raise RuntimeError("SDL3.dll not found: " + str(dll))
