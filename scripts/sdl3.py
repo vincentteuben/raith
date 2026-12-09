@@ -2,7 +2,6 @@ Import("env")
 import os
 import pathlib
 import shutil
-import subprocess
 import urllib.request
 import zipfile
 
@@ -23,10 +22,9 @@ else:
             z.extractall(str(search))
         (search / ".complete").touch()
 
-# PlatformIO windows_x86 uses a 32-bit MinGW compiler.
-compiler = env.subst("$CXX")
-triple = subprocess.check_output([compiler, "-dumpmachine"], env=dict(os.environ, **env["ENV"]), universal_newlines=True).strip()
-arch = "x86_64-w64-mingw32" if triple.startswith("x86_64") else "i686-w64-mingw32"
+# The pinned platformio/windows_x86 toolchain targets 32-bit x86.
+# Pre-scripts run before PlatformIO initializes the compiler PATH.
+arch = "i686-w64-mingw32"
 candidates = [search / arch] + list(search.rglob(arch))
 if not candidates or not any((p / "include" / "SDL3" / "SDL.h").is_file() for p in candidates):
     candidates.append(search)
