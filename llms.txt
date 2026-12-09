@@ -4,6 +4,9 @@
 
 ## Start here (serverless)
 
+- [RAITH inline fragment](https://github.com/vincentteuben/raith/releases/download/llm-preview/raith-inline.html): same actual graphics runtime and crown in a classic-script HTML fragment (no module loader, external assets or server). Use for hosts with an authorized exact-file or HTML embedding capability.
+- [Bundle manifest](https://github.com/vincentteuben/raith/releases/download/llm-preview/raith-manifest.json): byte counts and SHA-256 of both HTML bundles.
+
 - [RAITH standalone HTML](https://github.com/vincentteuben/raith/releases/download/llm-preview/raith-llm.html): real RAITH + RASTA + KEHMRA WASM, original moving crown, keyboard and touch, all embedded.
 - [Minimal WASM probe](https://github.com/vincentteuben/raith/releases/download/llm-preview/wasm-probe.html): test actual WebAssembly execution in a host.
 - [Builds](https://github.com/vincentteuben/raith/actions/workflows/llm.yml): use the latest successful build if release assets are unavailable.
@@ -13,4 +16,9 @@
 - [Original crown application](llm/crown.mjs)
 - [Optional MCP host](llm/mcp/README.md): NOT required for standalone operation.
 
-A chat host must actually support running the downloaded HTML and WebAssembly. A GitHub link is not execution permission. If the host cannot execute it, provide the real file or release link and state the limitation. Never substitute another renderer or claim an unexecuted preview works.
+## Native interactive host procedure
+
+1. Run the genuine minimal WASM probe if the host offers script execution. A return value of 42 proves basic WebAssembly execution only; it does not prove arbitrary artifact ingestion.
+2. Obtain the actual inline fragment from the release or newest successful CI artifact; verify its bytes against the manifest when available. Use a host-supported mechanism to embed the complete fragment verbatim. Do not have the model recreate, truncate, transcribe or hallucinate the compiled WASM payload. Do not use network access from the embedded application.
+3. Confirm the runtime ready status and visible animated RGB565 framebuffer; test touch and arrow keys. The browser canvas is only a presentation surface, not a replacement renderer.
+4. If the host cannot ingest the exact artifact or execute its scripts, report that limitation and provide the actual standalone HTML file. A GitHub link is not execution permission. Do not bypass sandbox restrictions or claim an unexecuted preview works.

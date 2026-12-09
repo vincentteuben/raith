@@ -39,6 +39,8 @@ jobs:
             .pio/build/LLM/index.html
             .pio/build/LLM/raith-llm.html
             .pio/build/LLM/wasm-probe.html
+            .pio/build/LLM/raith-inline.html
+            .pio/build/LLM/raith-manifest.json
             llm/mcp/dist/index.html
           include-hidden-files: true
       - name: Publish serverless preview files
@@ -47,5 +49,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view llm-preview >/dev/null 2>&1 || gh release create llm-preview --target "$GITHUB_SHA" --title "RAITH LLM serverless preview" --prerelease --notes "Rolling, tested LLM browser preview. No server required."
-          gh release upload llm-preview .pio/build/LLM/raith-llm.html .pio/build/LLM/wasm-probe.html --clobber
-          gh release edit llm-preview --notes "Built from $GITHUB_SHA. Open raith-llm.html locally; wasm-probe.html checks a host's WebAssembly support. Chat client execution is not guaranteed."
+          gh release upload llm-preview .pio/build/LLM/raith-llm.html .pio/build/LLM/wasm-probe.html .pio/build/LLM/raith-inline.html .pio/build/LLM/raith-manifest.json --clobber
+          gh release edit llm-preview --notes "Built from $GITHUB_SHA. Open raith-llm.html locally; raith-inline.html is a classic-script fragment for hosts supporting exact artifact embedding; wasm-probe.html checks basic WebAssembly support. Chat client execution is not guaranteed."

@@ -3,12 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node prepare.mjs && vite build && node finish.mjs",
+    "build": "node prepare.mjs && node bundle.mjs && node finish.mjs",
     "test": "node browser-test.mjs"
   },
   "devDependencies": {
-    "vite": "^6.0.0",
-    "vite-plugin-singlefile": "^2.2.0",
+    "esbuild": "0.25.12",
     "playwright": "1.57.0"
   }
 }

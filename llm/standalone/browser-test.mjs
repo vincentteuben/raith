@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
 import {chromium} from "playwright";
 import {fileURLToPath,pathToFileURL} from "node:url";
 const browser=await chromium.launch({headless:true});
@@ -12,7 +13,9 @@ try{
  await page.goto(artifact("wasm-probe.html"));
  await page.waitForSelector("#result[data-state=pass]");
  assert.match(await page.locator("#result").innerText(),/42/);
- await page.goto(artifact("raith-llm.html"));
+ for(const name of ["raith-llm.html","raith-inline.html"]){
+ if(name==="raith-llm.html")await page.goto(artifact(name));
+ else {await page.goto("about:blank");await page.setContent(await readFile(new URL("../../.pio/build/LLM/"+name,import.meta.url),"utf8"));}
  await page.waitForSelector("#status[data-state=ready]");
  const canvas=page.locator("canvas");
  assert.equal(await canvas.getAttribute("width"),"800");
@@ -23,6 +26,7 @@ try{
    return {ink,x:ink?xsum/ink:0,white:[...d.slice(0,4)]};
  });
  const first=await stats();assert.ok(first.ink>1000);assert.deepEqual(first.white,[255,255,255,255]);
+ await page.waitForTimeout(600);const animated=await stats();assert.notEqual(animated.x,first.x,"crown must animate");
  await canvas.focus();await page.keyboard.down("ArrowRight");await page.waitForTimeout(1000);await page.keyboard.up("ArrowRight");
  const right=await stats();assert.ok(right.x>first.x+10,"keyboard should move crown right");
  const box=await canvas.boundingBox();
@@ -34,5 +38,6 @@ try{
  await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
  const left=await stats();assert.ok(left.x<right.x-30,"touch should move crown left");
  assert.deepEqual(network,[]);assert.deepEqual(errors,[]);
- console.log("RAITH standalone offline Chromium: WASM, crown, keyboard, touch PASS");
+ console.log(name+": offline Chromium WASM, crown, animation, keyboard, touch PASS");
+ }
 }finally{await browser.close();}
