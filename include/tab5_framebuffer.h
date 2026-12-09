@@ -58,6 +58,7 @@ class Tab5Framebuffer final : public Display {
     bool native_pending=false;
     bool dma_failed=false;
     bool last_dma=false;
+    bool native_dma_enabled=false;
     async_memcpy_handle_t copy_client=nullptr;
     SemaphoreHandle_t copy_done=nullptr;
     static bool copy_callback(async_memcpy_handle_t,async_memcpy_event_t*,void* arg){
@@ -159,6 +160,7 @@ public:
     bool clear_native_frame(uint16_t c) {
         return valid() && hardware_fill(0,0,W,H,c);
     }
+    void enable_native_dma(bool enabled){native_dma_enabled=enabled;}
     bool last_present_dma() const {return last_dma;}
     void end_native_frame() {
         native_pending=true;
@@ -232,7 +234,7 @@ public:
             // Native caller produced a complete frame. Copy contiguous memory,
             // not hundreds of tiles. Incremental callers retain the old path.
             native_pending=false;
-            last_dma=copy_native_dma();
+            last_dma=native_dma_enabled && copy_native_dma();
             if(!last_dma){
                 memcpy(scanout,data,Bytes);
                 auto err=esp_cache_msync(scanout,Bytes,ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
