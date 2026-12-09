@@ -14,4 +14,38 @@ Portable application runtime implementing the real PocketOS-Contracts Display an
 
 The common demo draws a green rectangle and red touch markers. RGB565 storage is big endian per the contract. Arduino uses a 160x120 logical framebuffer scaled to 320x240 to fit RAM. The exact upstream contract revision is pinned by scripts/contracts.py.
 
-Initial implementation: all target builds and physical hardware behavior still require verification. SDL3 dependencies must be installed locally. The Tab5 board configuration and WASM initialization/link imports are provisional until tested.
+SDL3 dependencies must be installed locally. Target-specific changes require regression testing; see the commands below.
+
+## TAB5 driver
+
+The default ESP32 target uses `Tab5Framebuffer` (1280x720 RGB565).
+It stages drawing in PSRAM in the physical portrait layout, tracks 32x32
+dirty tiles, lazily clears the background and copies dirty tiles to the
+DSI scanout buffer. PPA accelerates large rectangle fills where available.
+A conventional framebuffer is retained as a fallback. The Display API
+retains logical coordinates and big-endian snapshots via pixels().
+Call present() after drawing; do not write to the M5GFX display in parallel.
+
+The staging buffer uses 1,843,200 bytes of PSRAM; pixels() lazily allocates
+another snapshot of that size. The driver is single-threaded. This is not
+VSYNC page flipping; tearing is not formally excluded. Dirty tile counts
+measure copied bytes, not panel traffic or cache flush size.
+
+Hardware observation: the separate Demo integration measured about 107
+render cycles/s for a bouncing 260x250 SVG-derived sprite on a white
+background with incremental presentation and no artificial frame delay.
+This is not a panel refresh rate or a general performance guarantee.
+
+## Regression tests
+
+```sh
+pio test -e test_native
+pio test -e test_tab5
+pio run -e esp32 -t upload
+```
+
+Native tests cover RGB565 byte order, clipping, fill, blit and touch contacts.
+TAB5 tests cover lazy clear, incremental dirty tile counts, primitives,
+clipping and snapshot byte order. The hardware suite requires a connected
+TAB5; it is not a visual or VSYNC test. The tests and standalone backend
+integration added after v1.0.2 require validation on the respective targets.
