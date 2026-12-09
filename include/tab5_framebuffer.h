@@ -50,6 +50,30 @@ class Tab5Framebuffer final : public Display {
     mutable uint8_t* snapshot=nullptr;
     ppa_client_handle_t fill_client=nullptr;
     bool ppa_failed=false;
+    ppa_client_handle_t rotate_client=nullptr;
+    bool rotate_failed=false;
+    bool hardware_full_blit(const uint16_t* src) {
+        if(!rotate_client || rotate_failed)return false;
+        ppa_srm_oper_config_t op{};
+        op.in.buffer=src;
+        op.in.pic_w=W;op.in.pic_h=H;
+        op.in.block_w=W;op.in.block_h=H;
+        op.in.srm_cm=PPA_SRM_COLOR_MODE_RGB565;
+        op.out.buffer=data;op.out.buffer_size=Bytes;
+        op.out.pic_w=H;op.out.pic_h=W;
+        op.out.srm_cm=PPA_SRM_COLOR_MODE_RGB565;
+        op.rotation_angle=PPA_SRM_ROTATION_ANGLE_270;
+        op.scale_x=1;op.scale_y=1;
+        op.mode=PPA_TRANS_MODE_BLOCKING;
+        auto err=ppa_do_scale_rotate_mirror(rotate_client,&op);
+        if(err!=ESP_OK){
+            rotate_failed=true;
+            ESP_LOGW("RAITH","PPA rotation failed: %s; CPU fallback",esp_err_to_name(err));
+            return false;
+        }
+        for(auto& row:tiles)for(auto& t:row){t.initialized=true;t.dirty=true;}
+        return true;
+    }
     bool hardware_fill(int x,int y,int w,int h,uint32_t c) {
         if(!fill_client || ppa_failed) return false;
         ppa_fill_oper_config_t op{};
@@ -93,8 +117,11 @@ public:
         client.oper_type=PPA_OPERATION_FILL;
         client.max_pending_trans_num=1;
         if(ppa_register_client(&client,&fill_client)!=ESP_OK) fill_client=nullptr;
+        client.oper_type=PPA_OPERATION_SRM;
+        if(ppa_register_client(&client,&rotate_client)!=ESP_OK)rotate_client=nullptr;
     }
-    ~Tab5Framebuffer() override {if(fill_client)ppa_unregister_client(fill_client);free(snapshot);free(data);}
+    ~Tab5Framebuffer() override {if(rotate_client)ppa_unregister_client(rotate_client);if(fill_client)ppa_unregister_client(fill_client);free(snapshot);free(data);}
+    bool rotation_active() const {return rotate_client && !rotate_failed;}
     bool ppa_active() const {return fill_client && !ppa_failed;}
     Tab5Framebuffer(const Tab5Framebuffer&)=delete;
     Tab5Framebuffer& operator=(const Tab5Framebuffer&)=delete;
@@ -135,6 +162,7 @@ public:
     // Write contiguous physical rows, reading a column of the logical sprite.
     void blit_rgb565(int x,int y,int w,int h,const uint16_t* src) {
         if(!data || !src || w<=0 || h<=0) return;
+        if(x==0 && y==0 && w==W && h==H && hardware_full_blit(src))return;
         int i0=x<0?-x:0,j0=y<0?-y:0,i1=w,j1=h;
         if(i1>W-x)i1=W-x; if(j1>H-y)j1=H-y;
         if(i0>=i1 || j0>=j1)return;
