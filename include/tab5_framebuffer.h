@@ -10,6 +10,7 @@
 #include <esp_async_memcpy.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
+#include <freertos/task.h>
 
 // TAB5: logical landscape 1280x720, physical portrait 720x1280.
 // M5GFX rotation 1 maps (x,y) to (719-y,x). The DSI buffer is
@@ -56,6 +57,39 @@ class Tab5Framebuffer final : public Display {
     ppa_client_handle_t rotate_client=nullptr;
     bool rotate_failed=false;
     bool native_pending=false;
+    // Optional full-frame pipeline. Only the producer accesses data/tiles;
+    // the worker owns the submitted buffer until it signals completion.
+    uint16_t* spare=nullptr;
+    const uint16_t* queued=nullptr;
+    SemaphoreHandle_t work_ready=nullptr,work_done=nullptr;
+    TaskHandle_t worker=nullptr;
+    bool in_flight=false,stop_worker=false;
+    esp_err_t worker_result=ESP_OK;
+    static void worker_entry(void* arg){
+        auto self=static_cast<Tab5Framebuffer*>(arg);
+        for(;;){
+            xSemaphoreTake(self->work_ready,portMAX_DELAY);
+            if(self->stop_worker){
+                xSemaphoreGive(self->work_done);
+                vTaskDelete(nullptr);
+                return;
+            }
+            // Producer has already written back the submitted source.
+            auto err=esp_cache_msync(const_cast<uint16_t*>(self->queued),Bytes,ESP_CACHE_MSYNC_FLAG_DIR_M2C);
+            if(err==ESP_OK){
+                memcpy(self->scanout,self->queued,Bytes);
+                err=esp_cache_msync(self->scanout,Bytes,ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+            }
+            self->worker_result=err;
+            xSemaphoreGive(self->work_done);
+        }
+    }
+    esp_err_t wait_worker(){
+        if(!in_flight)return ESP_OK;
+        xSemaphoreTake(work_done,portMAX_DELAY);
+        in_flight=false;
+        return worker_result;
+    }
     bool dma_failed=false;
     bool last_dma=false;
     bool native_dma_enabled=false;
@@ -153,10 +187,57 @@ public:
         if(copy_done && esp_async_memcpy_install_gdma_axi(&config,&copy_client)!=ESP_OK)copy_client=nullptr;
 #endif
     }
-    ~Tab5Framebuffer() override {if(copy_client)esp_async_memcpy_uninstall(copy_client);if(copy_done)vSemaphoreDelete(copy_done);if(rotate_client)ppa_unregister_client(rotate_client);if(fill_client)ppa_unregister_client(fill_client);free(snapshot);free(data);}
+    ~Tab5Framebuffer() override {disable_native_pipeline();if(copy_client)esp_async_memcpy_uninstall(copy_client);if(copy_done)vSemaphoreDelete(copy_done);if(rotate_client)ppa_unregister_client(rotate_client);if(fill_client)ppa_unregister_client(fill_client);free(snapshot);free(data);}
     // Native portrait staging buffer. Caller must overwrite the complete frame
     // before end_native_frame(); no other drawing calls while it is borrowed.
     uint16_t* begin_native_frame() {return valid()?data:nullptr;}
+    // Opt-in native-only mode: acquire, overwrite the entire frame, submit.
+    // No logical drawing or synchronous present until disable_native_pipeline.
+    bool enable_native_pipeline(){
+        if(worker)return true;
+        if(!valid() || native_pending)return false;
+        spare=static_cast<uint16_t*>(heap_caps_aligned_alloc(128,Bytes,MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        if(!spare)return false;
+        work_ready=xSemaphoreCreateBinary();
+        work_done=xSemaphoreCreateBinary();
+        if(!work_ready || !work_done ||
+           xTaskCreatePinnedToCore(worker_entry,"raith-present",4096,this,2,&worker,1-xPortGetCoreID())!=pdPASS){
+            if(work_ready)vSemaphoreDelete(work_ready);
+            if(work_done)vSemaphoreDelete(work_done);
+            work_ready=work_done=nullptr;worker=nullptr;
+            free(spare);spare=nullptr;return false;
+        }
+        return true;
+    }
+    esp_err_t drain_native_pipeline(){return wait_worker();}
+    esp_err_t submit_native_frame(){
+        if(!worker)return ESP_ERR_INVALID_STATE;
+        auto err=wait_worker();
+        if(err!=ESP_OK)return err;
+        // Publish source writes before handing ownership to the other core.
+        err=esp_cache_msync(data,Bytes,ESP_CACHE_MSYNC_FLAG_DIR_C2M);
+        if(err!=ESP_OK)return err;
+        queued=data;
+        data=spare;spare=const_cast<uint16_t*>(queued);
+        in_flight=true;
+        xSemaphoreGive(work_ready);
+        return ESP_OK;
+    }
+    void disable_native_pipeline(){
+        if(!worker)return;
+        wait_worker();
+        stop_worker=true;xSemaphoreGive(work_ready);
+        xSemaphoreTake(work_done,portMAX_DELAY);
+        worker=nullptr;stop_worker=false;
+        vSemaphoreDelete(work_ready);vSemaphoreDelete(work_done);
+        work_ready=work_done=nullptr;
+        // Restore the last submitted frame for the logical Display API.
+        if(queued){
+            auto tmp=data;data=spare;spare=tmp;
+            for(auto& row:tiles)for(auto& t:row){t.initialized=true;t.dirty=true;}
+        }
+        queued=nullptr;free(spare);spare=nullptr;
+    }
     bool clear_native_frame(uint16_t c) {
         return valid() && hardware_fill(0,0,W,H,c);
     }
