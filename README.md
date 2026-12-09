@@ -6,7 +6,7 @@ Portable application runtime implementing the real PocketOS-Contracts Display an
 
 - Linux: install SDL3 development libraries, then `pio run -e linux`.
 - Windows: make SDL3 MinGW headers and libraries available to the compiler/linker and SDL3.dll available at runtime, then `pio run -e windows`.
-- iPad: install clang with wasm32 and wasm-ld, then `pio run -e ipad -t wasm`; serve .pio/build/ipad over HTTP and open index.html in Safari.
+- iPad / a-Shell: run `sh build.sh` from the repository root (Clang with wasm32 linker and Python 3; no PlatformIO, Git or Emscripten needed for the build). Then run `python3 -m http.server 8080 --directory .pio/build/ipad` and open http://localhost:8080 in Safari. The first build downloads the pinned contracts archive. On desktop, `pio run -e ipad -t wasm` remains available.
 - ESP32: initial hardware target M5Stack Tab5 (ESP32-P4), `pio run -e esp32`.
 - Arduino: initial hardware target Arduino Due, SPI ILI9341 (CS10/DC9/RST8), XPT2046 (CS7), `pio run -e arduino`. Calibrate touch endpoints for your panel.
 
