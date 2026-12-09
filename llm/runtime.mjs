@@ -1,17 +1,21 @@
 // RAITH LLM v1: trusted local applications, no eval or dynamic code injection.
 export const Keys=Object.freeze({LEFT:1,RIGHT:2,UP:4,DOWN:8,A:16,B:32});
 export function rgb(r,g,b){return ((r&248)<<8)|((g&252)<<3)|(b>>3);}
-export async function createRaith(canvas,{graphics=false}={}){
+export async function createRaith(canvas,{graphics=false,wasmBytes=null}={}){
     let api,heap;
     if(graphics){
-        const {default:create}=await import("./graphics.mjs");
+        const {default:create}=await import(/* @vite-ignore */ new URL("./graphics.mjs",import.meta.url).href);
         const module=await create();
         api=new Proxy({}, {get:(_,key)=>module["_"+key]});
         heap=()=>module.HEAPU8;
     }else{
-        const response=await fetch(new URL("./raith.wasm",import.meta.url));
-        if(!response.ok)throw Error("RAITH WASM HTTP "+response.status);
-        const {instance}=await WebAssembly.instantiate(await response.arrayBuffer(),{});
+        let bytes=wasmBytes;
+        if(!bytes){
+            const response=await fetch(new URL(/* @vite-ignore */ "./raith.wasm",import.meta.url));
+            if(!response.ok)throw Error("RAITH WASM HTTP "+response.status);
+            bytes=await response.arrayBuffer();
+        }
+        const {instance}=await WebAssembly.instantiate(bytes,{});
         api=instance.exports;api.__wasm_call_ctors();
         heap=()=>new Uint8Array(api.memory.buffer);
     }

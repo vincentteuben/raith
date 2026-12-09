@@ -1,2 +1,6 @@
 .pio/
 .vscode/
+
+llm/mcp/node_modules/
+llm/mcp/dist/
+llm/mcp/wasm.generated.mjs

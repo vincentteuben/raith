@@ -9,3 +9,5 @@ use elapsed time, support keyboard and touch, and preserve the 800x480 logical d
 Core colors are RGB565; optional RASTA/KEHMRA colors are 0xRRGGBBAA.
 State whether the optional graphics build is required. Validate with the target's smoke test.
 Do not claim an app has executed in a chat unless a connected RAITH host actually executed it.
+
+For MCP-hosted output, call `raith_maze` if available with a valid 20-column by 11-row layout. Do not supply arbitrary executable code to the MCP adapter; other app types require a new bounded runtime format or a reviewed local ES module.

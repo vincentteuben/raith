@@ -1,6 +1,6 @@
 // A small interactive reference application using only the RAITH core.
 import {Keys,rgb} from "./runtime.mjs";
-const maze=[
+export const defaultMaze=[
 "####################",
 "#..................#",
 "#.####.######.####.#",
@@ -12,10 +12,11 @@ const maze=[
 "#.####.######.####.#",
 "#..................#",
 "####################"];
+export function createMaze(maze=defaultMaze){
 let x=1,y=1,score=0,elapsed=0,board;
 const cell=36,ox=40,oy=42;
-export default {
- init(){board=maze.map(row=>row.split(""));board[y][x]=" ";},
+return {
+ init(){x=1;y=1;score=0;elapsed=0;board=maze.map(row=>row.split(""));board[y][x]=" ";},
  frame(gpu,dt){
     elapsed+=dt;
     let k=gpu.keys(),touch=gpu.contacts()[0];
@@ -36,3 +37,5 @@ export default {
     if(gpu.graphics)gpu.vectorText(40,38,"RAITH LLM",24,0xffffffff);
  }
 };
+}
+export default createMaze();

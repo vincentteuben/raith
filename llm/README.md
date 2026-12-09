@@ -69,8 +69,7 @@ Do not execute unreviewed model-generated JS in a privileged origin. A productio
 origin or sandboxed iframe/worker, deny unnecessary network/storage access, and enforce time/memory limits.
 WASM isolates the graphics implementation, not the JavaScript application.
 
-A future MCP App adapter can host the same runtime and expose the display inside compatible chat clients.
-This repository does not yet deploy/register an MCP server; opening GitHub alone does not install a ChatGPT app.
+An experimental [MCP App adapter](mcp/README.md) bundles the core runtime and accepts bounded maze layouts. It is not deployed or registered; opening GitHub alone does not install a ChatGPT app.
 Do not assume the chat client supports the needed CSP/WASM features without testing it.
 The sample is a maze collector, not a complete Pac-Man clone. Native application portability beyond the graphics ABI remains future work.
 
