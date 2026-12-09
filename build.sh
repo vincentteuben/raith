@@ -17,9 +17,14 @@ echo "[3/4] Compiling and linking WebAssembly..."
 clang++ --target=wasm32 -std=c++17 -O2 -ffreestanding \
     -fno-exceptions -fno-rtti -nostdlib -Iinclude -I"$contracts" \
     src/web.cpp -Wl,--no-entry -Wl,--export=frame -Wl,--export=pixels \
-    -Wl,--export=pointer -Wl,--export-memory -Wl,--allow-undefined \
+    -Wl,--export=pointer -Wl,--export-memory -Wl,--export=__wasm_call_ctors -Wl,--allow-undefined \
     -o "$out/raith.wasm"
 echo "[4/4] Copying browser application..."
 cp web/index.html "$out/index.html"
 echo "Build complete: $out"
-echo "Serve: python3 -m http.server 8080 --directory $out"
+if [ "${1:-}" = "--build-only" ]; then
+    exit 0
+fi
+echo "Starting RAITH web server: http://localhost:8080"
+echo "Press Ctrl+C to stop the server."
+python3 -m http.server 8080 --directory "$out"
