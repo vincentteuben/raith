@@ -121,6 +121,12 @@ public:
         if(ppa_register_client(&client,&rotate_client)!=ESP_OK)rotate_client=nullptr;
     }
     ~Tab5Framebuffer() override {if(rotate_client)ppa_unregister_client(rotate_client);if(fill_client)ppa_unregister_client(fill_client);free(snapshot);free(data);}
+    // Native portrait staging buffer. Caller must overwrite the complete frame
+    // before end_native_frame(); no other drawing calls while it is borrowed.
+    uint16_t* begin_native_frame() {return valid()?data:nullptr;}
+    void end_native_frame() {
+        for(auto& row:tiles)for(auto& t:row){t.initialized=true;t.dirty=true;}
+    }
     bool rotation_active() const {return rotate_client && !rotate_failed;}
     bool ppa_active() const {return fill_client && !ppa_failed;}
     Tab5Framebuffer(const Tab5Framebuffer&)=delete;
