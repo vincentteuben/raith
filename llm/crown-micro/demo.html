@@ -6,17 +6,21 @@
 </div><script>
 (async()=>{
 const s=document.getElementById("status"),c=document.getElementById("screen");
+const boot=performance.now();
+s.textContent="RAITH: script started";
 try{
 const b=Uint8Array.from(atob("__BASE64__"),x=>x.charCodeAt(0));
 let hash=2166136261;for(const x of b)hash=Math.imul(hash^x,16777619)>>>0;
 if(b.length!==__BYTES__||hash!==__FNV__)throw Error("Binary integrity check failed");
-const m=await WebAssembly.compile(b);
+s.textContent="RAITH: compiling WASM";
+const m=new WebAssembly.Module(b);
 if(WebAssembly.Module.imports(m).length)throw Error("Unexpected imports");
 const e=new WebAssembly.Instance(m,{}).exports;e.__wasm_call_ctors();
 const w=e.llm_width(),h=e.llm_height(),ctx=c.getContext("2d",{alpha:false}),img=ctx.createImageData(w,h);
 if(w!==800||h!==480||e.llm_version()!==1)throw Error("ABI mismatch");
 c.width=w;c.height=h;
 let keys=0,x=0,y=0,t=0,last=performance.now();
+const ready=last;let firstFrame=null,firstRaf=null;
 const km={ArrowLeft:1,ArrowRight:2,ArrowUp:4,ArrowDown:8};
 c.onkeydown=ev=>{if(km[ev.key]){ev.preventDefault();keys|=km[ev.key];e.llm_keys(keys)}};
 c.onkeyup=ev=>{keys&=~(km[ev.key]||0);e.llm_keys(keys)};
@@ -36,11 +40,12 @@ if(e.llm_crown(x+24*Math.sin(t*.7),y+12*Math.sin(t*.5)))throw Error("KEHMRA draw
 const pixels=new Uint8Array(e.memory.buffer,e.llm_pixels(),w*h*2);
 for(let i=0;i<w*h;i++){const p=pixels[2*i]*256+pixels[2*i+1];img.data[4*i]=((p>>11)&31)*255/31;img.data[4*i+1]=((p>>5)&63)*255/63;img.data[4*i+2]=(p&31)*255/31;img.data[4*i+3]=255}
 ctx.putImageData(img,0,0);
-s.textContent="RAITH + RASTA + KEHMRA: PASS\nWASM: "+b.length+" bytes | checksum PASS | imports 0\n800 × 480 RGB565 | Touch / arrow keys";
+if(firstFrame===null)firstFrame=performance.now();else if(firstRaf===null)firstRaf=now;
+s.textContent="RAITH + RASTA + KEHMRA: PASS\nWASM: "+b.length+" bytes | checksum PASS | imports 0\n800 × 480 RGB565 | Touch / arrow keys"+ "\nBoot to first frame: "+Math.round(firstFrame-boot)+" ms | WASM ready: "+Math.round(ready-boot)+" ms"+ "\nFirst animation callback: "+(firstRaf===null?"pending":Math.round(firstRaf-firstFrame)+" ms");
 requestAnimationFrame(frame);
 }catch(err){s.textContent="RAITH CROWN: FAIL\n"+err.message}
 }
-requestAnimationFrame(frame);
+frame(performance.now());
 }catch(err){s.textContent="RAITH CROWN: FAIL\n"+err.message}
 })();
 </script>
