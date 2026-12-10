@@ -61,3 +61,21 @@ variant. Public o200k/cl100k tokenizers split ASCII digits in groups of up to
 three; the actual current chat tokenizer and transport latency remain unverified.
 Compare compact vs decimal with the same model, host and device, measuring
 wall time to visible PASS rather than model thinking time.
+
+## WordCodec transport experiment
+
+Two self-contained candidates encode identical gzip bytes into fixed-width
+word symbols: 256 words (8 bits) or 4096 words (12 bits). The dictionary is
+embedded in every HTML, so the entire document must be counted, not just
+payload words. No host tokenizer, external files, fetch, or server is needed
+at runtime. Each candidate retains the original compact renderer and checks
+decoded length, FNV-1a, ABI and imports. CI independently reconstructs the
+gzip bytes and exercises the framebuffer and input.
+The dictionaries are alphabetically sorted selections of common English
+words from the frequency data in
+https://github.com/first20hours/google-10000-english/blob/master/google-10000-english-no-swears.txt
+(blob 03be949e1f790463eb689811e0174c53cb32424f); individual words are data, not a trained tokenizer.
+Neither a one-token-per-word assumption nor any speedup is guaranteed.
+The 4096-word dictionary alone may erase the theoretical payload advantage.
+Compare complete HTML token counts (public tokenizer proxy) and client
+wall-clock latency; keep compact gzip as the default until measured otherwise.

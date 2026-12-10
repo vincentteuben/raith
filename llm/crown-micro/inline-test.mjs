@@ -12,9 +12,22 @@ assert.equal(compressed.length,manifest.gzip_bytes);
 assert.equal(createHash("sha256").update(compressed).digest("hex"),manifest.gzip_sha256);
 assert.deepEqual(gunzipSync(compressed),bytes);
 assert.ok(compressed.length<bytes.length);
-for (const name of ["raith-crown-inline.html","raith-crown-sync.html","raith-crown-compact.html","raith-crown-decimal.html"]) {
+for (const name of ["raith-crown-inline.html","raith-crown-sync.html","raith-crown-compact.html","raith-crown-decimal.html","raith-crown-words8.html","raith-crown-words12.html"]) {
 const sync=name.includes("-sync");
 const html=(await read(name)).toString();
+if(name.includes("-words")) {
+    const d=html.match(/const dictionary="([a-z ]+)"\.split\(" "\)/);
+    const p=html.match(/const words="([a-z ]+)"\.split\(" "\)/);
+    assert.ok(d&&p,"Embedded word dictionary and payload");
+    const width=name.includes("words12")?12:8;
+    const dict=d[1].split(" "),words=p[1].split(" "),map=new Map(dict.map((w,i)=>[w,i]));
+    assert.equal(dict.length,1<<width);assert.equal(map.size,dict.length);
+    assert.equal(words.length,Math.ceil(compressed.length*8/width));
+    const bits=words.map(w=>{assert.ok(map.has(w));return map.get(w).toString(2).padStart(width,"0")}).join("");
+    assert.match(bits.slice(compressed.length*8),/^0*$/);
+    const decoded=Buffer.from(bits.slice(0,compressed.length*8).match(/.{8}/g).map(s=>parseInt(s,2)));
+    assert.deepEqual(decoded,compressed);
+}
 if(name.includes("-decimal")) {
     const match=html.match(/BigInt\("([0-9]+)"\)/);
     assert.ok(match,"Embedded decimal payload");
