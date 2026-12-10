@@ -49,3 +49,15 @@ the exact gzip payload, framebuffer, touch and keyboard. It checks FNV-1a and
 length, zero imports and ABI; SHA-256 is in the manifest. The tiny
 `transport-probe.html` returns WASM 42 and reports script-local boot time;
 it is a transport control, not a graphics test.
+
+## Decimal transport experiment
+
+`raith-crown-decimal.html` reconstructs the exact gzip payload using BigInt
+and hex conversion. The generated decimal text is left-padded to a multiple
+of three digits. Length, FNV-1a, ABI and import validation and the original
+renderer are retained. The test verifies byte-for-byte equality of the gzip
+payload and exercises the same framebuffer and input checks as the compact
+variant. Public o200k/cl100k tokenizers split ASCII digits in groups of up to
+three; the actual current chat tokenizer and transport latency remain unverified.
+Compare compact vs decimal with the same model, host and device, measuring
+wall time to visible PASS rather than model thinking time.

@@ -37,3 +37,16 @@ sync=sync_template.replace("__BASE64_CHUNKS__",json.dumps(sync_chunks,indent=2))
 compact=pathlib.Path("llm/crown-micro/compact.html").read_text().replace("__GZIP_BASE64__",packed64).replace("__BYTES__",str(len(b))).replace("__FNV__",f"0x{h:08x}")
 assert len(compact.encode())<len(fragment.encode())
 (out/"raith-crown-compact.html").write_text(compact)
+
+# Decimal transport experiment: contiguous digit triples are tokenizer-friendly
+# in public o200k/cl100k tokenizers, but actual chat model latency is unverified.
+if hasattr(sys,"set_int_max_str_digits"):
+    sys.set_int_max_str_digits(0)
+digits=str(int.from_bytes(packed,"big"))
+digits=digits.zfill((len(digits)+2)//3*3)
+assert int(digits).to_bytes(len(packed),"big")==packed
+decimal=compact.replace('const p=Uint8Array.from(atob("'+packed64+'"),x=>x.charCodeAt(0));',
+    'const hex=BigInt("'+digits+'").toString(16).padStart('+str(len(packed)*2)+',"0");\nconst p=new Uint8Array('+str(len(packed))+');if(hex.length!==p.length*2)throw Error("decimal length");for(let i=0;i<p.length;i++)p[i]=parseInt(hex.slice(2*i,2*i+2),16);')
+assert decimal!=compact and packed64 not in decimal
+(out/"raith-crown-decimal.html").write_text(decimal)
+print("Decimal transport:",len(digits),"digits;",len(digits)//3,"digit triples (tokenizer proxy)")

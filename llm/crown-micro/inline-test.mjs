@@ -12,9 +12,16 @@ assert.equal(compressed.length,manifest.gzip_bytes);
 assert.equal(createHash("sha256").update(compressed).digest("hex"),manifest.gzip_sha256);
 assert.deepEqual(gunzipSync(compressed),bytes);
 assert.ok(compressed.length<bytes.length);
-for (const name of ["raith-crown-inline.html","raith-crown-sync.html","raith-crown-compact.html"]) {
+for (const name of ["raith-crown-inline.html","raith-crown-sync.html","raith-crown-compact.html","raith-crown-decimal.html"]) {
 const sync=name.includes("-sync");
 const html=(await read(name)).toString();
+if(name.includes("-decimal")) {
+    const match=html.match(/BigInt\("([0-9]+)"\)/);
+    assert.ok(match,"Embedded decimal payload");
+    assert.equal(match[1].length%3,0);
+    const hex=BigInt(match[1]).toString(16).padStart(compressed.length*2,"0");
+    assert.deepEqual(Buffer.from(hex,"hex"),compressed);
+}
 if(name.includes("-compact")) {
     const match=html.match(/atob\("([A-Za-z0-9+/=]+)"\)/);
     assert.ok(match,"Embedded compact gzip payload");

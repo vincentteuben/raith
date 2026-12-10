@@ -6,7 +6,7 @@ dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 mkdir -p "$dir/payload/core" "$dir/payload/crown"
 cp .pio/build/LLM/micro/{raith.b64,manifest.json,raith-app-inline.html,raith-app.html} "$dir/payload/core/"
-cp .pio/build/LLM/crown-micro/{raith-crown.gz.b64,raith-crown.b64,manifest.json,raith-crown-inline.html,raith-crown-auto.html,raith-crown-sync.html,raith-crown-compact.html} "$dir/payload/crown/"
+cp .pio/build/LLM/crown-micro/{raith-crown.gz.b64,raith-crown.b64,manifest.json,raith-crown-inline.html,raith-crown-auto.html,raith-crown-sync.html,raith-crown-compact.html,raith-crown-decimal.html} "$dir/payload/crown/"
 cp llm/crown-micro/transport-probe.html "$dir/payload/crown/"
 printf '%s\n' "$GITHUB_SHA" > "$dir/payload/SOURCE_COMMIT.txt"
 # Refuse to publish stale builds; ordinary non-force push also protects races.
