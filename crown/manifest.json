@@ -10,20 +10,6 @@
   "gzip_bytes": 6600,
   "gzip_base64_chars": 8800,
   "gzip_sha256": "0555b270ff65418ce4adf2f524d2f902ddfbb7c2a8987b5669cbcc7e54836d8b",
-  "word_codecs": {
-    "8": {
-      "dictionary_words": 256,
-      "payload_words": 6600,
-      "dictionary_chars": 1428,
-      "payload_chars": 36771,
-      "html_bytes": 41388
-    },
-    "12": {
-      "dictionary_words": 4096,
-      "payload_words": 4400,
-      "dictionary_chars": 29989,
-      "payload_chars": 32294,
-      "html_bytes": 65473
-    }
-  }
+  "static_js_bytes": 37048,
+  "static_html_bytes": 40242
 }
