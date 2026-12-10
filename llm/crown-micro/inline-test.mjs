@@ -12,21 +12,19 @@ assert.equal(compressed.length,manifest.gzip_bytes);
 assert.equal(createHash("sha256").update(compressed).digest("hex"),manifest.gzip_sha256);
 assert.deepEqual(gunzipSync(compressed),bytes);
 assert.ok(compressed.length<bytes.length);
-for (const name of ["raith-crown-inline.html","raith-crown-sync.html","raith-crown-compact.html","raith-crown-decimal.html","raith-crown-words8.html","raith-crown-words12.html"]) {
-const sync=name.includes("-sync");
+for (const name of ["raith-crown-inline.html","raith-crown-sync.html","raith-crown-compact.html","raith-crown-decimal.html","raith-crown-static.html"]) {
+const isStatic=name.includes("-static");
+const sync=name.includes("-sync")||isStatic;
 const html=(await read(name)).toString();
-if(name.includes("-words")) {
-    const d=html.match(/const dictionary="([a-z ]+)"\.split\(" "\)/);
-    const p=html.match(/const words="([a-z ]+)"\.split\(" "\)/);
-    assert.ok(d&&p,"Embedded word dictionary and payload");
-    const width=name.includes("words12")?12:8;
-    const dict=d[1].split(" "),words=p[1].split(" "),map=new Map(dict.map((w,i)=>[w,i]));
-    assert.equal(dict.length,1<<width);assert.equal(map.size,dict.length);
-    assert.equal(words.length,Math.ceil(compressed.length*8/width));
-    const bits=words.map(w=>{assert.ok(map.has(w));return map.get(w).toString(2).padStart(width,"0")}).join("");
-    assert.match(bits.slice(compressed.length*8),/^0*$/);
-    const decoded=Buffer.from(bits.slice(0,compressed.length*8).match(/.{8}/g).map(s=>parseInt(s,2)));
-    assert.deepEqual(decoded,compressed);
+if(isStatic) {
+    const match=html.match(/const RAITH_WASM = new Uint8Array\(\[([\d,\s]+)\]\);/);
+    assert.ok(match,"Static byte array");
+    const raw=match[1].trim().split(",").map(Number);
+    assert.ok(raw.every(v=>Number.isInteger(v)&&v>=0&&v<=255));
+    assert.deepEqual(Buffer.from(raw),bytes);
+    const js=(await read("raith-crown-static.js")).toString().trim();
+    assert.ok(html.includes(js),"Identical standalone static variable");
+    assert.ok(!/\b(?:atob|btoa|BigInt|DecompressionStream)\b/.test(html));
 }
 if(name.includes("-decimal")) {
     const match=html.match(/BigInt\("([0-9]+)"\)/);
@@ -42,9 +40,11 @@ if(name.includes("-compact")) {
 }
 if(sync) {
     assert.ok(!/\b(?:async|await|DecompressionStream|crypto|fetch)\b/.test(html));
-    const match=html.match(/atob\((\[[\s\S]*?\])\.join\(""\)\)/);
-    assert.ok(match,"Embedded uncompressed payload");
-    assert.deepEqual(Buffer.from(JSON.parse(match[1]).join(""),"base64"),bytes);
+    if(!isStatic){
+        const match=html.match(/atob\((\[[\s\S]*?\])\.join\(""\)\)/);
+        assert.ok(match,"Embedded uncompressed payload");
+        assert.deepEqual(Buffer.from(JSON.parse(match[1]).join(""),"base64"),bytes);
+    }
 }
 assert.ok(!html.includes("__BASE64_")&&!html.includes("__GZIP_")&&!html.includes("__SHA256__")&&!html.includes("__FNV__")&&!html.includes("__BYTES__"));
 assert.ok(!/<input|\bfetch\s*\(/i.test(html));
@@ -53,7 +53,8 @@ const status={textContent:""}, canvas={width:800,height:480,
     getContext(){return {createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)}},putImageData(image){pixels=Buffer.from(image.data);frames++;}}},
     getBoundingClientRect(){return {left:0,top:0,width:800,height:480}},focus(){},setPointerCapture(){},hasPointerCapture(){return true}
 };
-const sandbox={document:{getElementById:id=>id==="status"?status:canvas},atob,Uint8Array,WebAssembly,performance,requestAnimationFrame:fn=>{next=fn;return 1},console};
+const sandbox={document:{getElementById:id=>id==="status"?status:canvas},Uint8Array,WebAssembly,performance,requestAnimationFrame:fn=>{next=fn;return 1},console};
+if(!isStatic)sandbox.atob=atob;
 if(!sync)Object.assign(sandbox,{Blob,Response,DecompressionStream,crypto:globalThis.crypto});
 const script=html.slice(html.indexOf("<script>")+8,html.lastIndexOf("</script>"));
 const result=vm.runInNewContext(script,sandbox);

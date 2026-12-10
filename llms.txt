@@ -15,6 +15,7 @@ Preferred: generated ordinary GitHub files (branch `llm-dist`, created by succes
 - [Distribution source revision](https://github.com/vincentteuben/raith/blob/llm-dist/SOURCE_COMMIT.txt)
 - [Core app inline template, ready to run](https://github.com/vincentteuben/raith/blob/llm-dist/core/raith-app-inline.html)
 - [Core manifest](https://github.com/vincentteuben/raith/blob/llm-dist/core/manifest.json) / [core Base64](https://github.com/vincentteuben/raith/blob/llm-dist/core/raith.b64)
+- [Static WASM declaration](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-crown-static.js) / [complete static HTML](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-crown-static.html): generated raw Uint8Array, for a host with supported file/data handoff. No codec at runtime. Do not regenerate the byte list if direct handoff is unavailable.
 - [Original crown compact inline, preferred when inline text must be generated](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-crown-compact.html): same gzip WASM, reduced HTML overhead.
 - [Transport probe](https://github.com/vincentteuben/raith/blob/llm-dist/crown/transport-probe.html): tiny WASM 42 control, not a graphics demo.
 - [Original crown Sync inline, diagnostic fallback](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-crown-sync.html): exact uncompressed WASM; synchronous Base64 decoding, FNV-1a, compilation and first frame, then animation. No gzip, promises or WebCrypto needed. Larger text payload than gzip.

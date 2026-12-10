@@ -51,31 +51,16 @@ assert decimal!=compact and packed64 not in decimal
 (out/"raith-crown-decimal.html").write_text(decimal)
 print("Decimal transport:",len(digits),"digits;",len(digits)//3,"digit triples (tokenizer proxy)")
 
-# Self-contained word transport experiments; dictionary overhead is included.
-from wordcodec import encode, decode
-word_stats={}
-for width in (8,12):
-    dictionary=pathlib.Path(f"llm/crown-micro/words{width}.txt").read_text().split()
-    payload=encode(packed,dictionary,width)
-    assert decode(payload,dictionary,width,len(packed))==packed
-    dictionary_text=" ".join(dictionary)
-    payload_text=" ".join(payload)
-    decoder=(
-        'const dictionary="'+dictionary_text+'".split(" ");\n'
-        'const words="'+payload_text+'".split(" ");\n'
-        'const width='+str(width)+', size='+str(len(packed))+';\n'
-        'const index=new Map(dictionary.map((word,i)=>[word,i]));\n'
-        'if(dictionary.length!==(1<<width)||index.size!==dictionary.length||words.length!==Math.ceil(size*8/width))throw Error("word count");\n'
-        'const p=new Uint8Array(size);let acc=0,bits=0,pos=0;\n'
-        'for(const word of words){const v=index.get(word);if(v===undefined)throw Error("unknown word");acc=(acc<<width)|v;bits+=width;while(bits>=8&&pos<size){bits-=8;p[pos++]=(acc>>bits)&255}acc&=(1<<bits)-1;}\n'
-        'if(pos!==size||acc!==0)throw Error("word padding");'
-    )
-    needle='const p=Uint8Array.from(atob("'+packed64+'"),x=>x.charCodeAt(0));'
-    assert needle in compact
-    html=compact.replace(needle,decoder)
-    name=f"raith-crown-words{width}.html"
-    (out/name).write_text(html)
-    word_stats[str(width)]={"dictionary_words":len(dictionary),"payload_words":len(payload),"dictionary_chars":len(dictionary_text),"payload_chars":len(payload_text),"html_bytes":len(html.encode("utf-8"))}
-    print(name,word_stats[str(width)])
-manifest["word_codecs"]=word_stats
+# Static raw WASM transport. Generate the literal mechanically, never via an LLM.
+rows=[",".join(str(v) for v in b[i:i+32]) for i in range(0,len(b),32)]
+literal="const RAITH_WASM = new Uint8Array([\n"+",\n".join(rows)+"\n]);"
+# The generated variable and HTML contain the identical raw bytes.
+assert bytes(int(v) for v in ",".join(rows).split(","))==b
+(out/"raith-crown-static.js").write_text(literal+"\n")
+static=pathlib.Path("llm/crown-micro/static.html").read_text()
+static=static.replace("__WASM_VARIABLE__",literal).replace("__BYTES__",str(len(b))).replace("__FNV__",f"0x{h:08x}")
+assert "__WASM_VARIABLE__" not in static
+(out/"raith-crown-static.html").write_text(static)
+manifest["static_js_bytes"]=len((literal+"\n").encode())
+manifest["static_html_bytes"]=len(static.encode())
 (out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")

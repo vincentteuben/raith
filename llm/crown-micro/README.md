@@ -62,20 +62,16 @@ three; the actual current chat tokenizer and transport latency remain unverified
 Compare compact vs decimal with the same model, host and device, measuring
 wall time to visible PASS rather than model thinking time.
 
-## WordCodec transport experiment
+## Static WASM variable
 
-Two self-contained candidates encode identical gzip bytes into fixed-width
-word symbols: 256 words (8 bits) or 4096 words (12 bits). The dictionary is
-embedded in every HTML, so the entire document must be counted, not just
-payload words. No host tokenizer, external files, fetch, or server is needed
-at runtime. Each candidate retains the original compact renderer and checks
-decoded length, FNV-1a, ABI and imports. CI independently reconstructs the
-gzip bytes and exercises the framebuffer and input.
-The dictionaries are alphabetically sorted selections of common English
-words from the frequency data in
-https://github.com/first20hours/google-10000-english/blob/master/google-10000-english-no-swears.txt
-(blob 03be949e1f790463eb689811e0174c53cb32424f); individual words are data, not a trained tokenizer.
-Neither a one-token-per-word assumption nor any speedup is guaranteed.
-The 4096-word dictionary alone may erase the theoretical payload advantage.
-Compare complete HTML token counts (public tokenizer proxy) and client
-wall-clock latency; keep compact gzip as the default until measured otherwise.
+`raith-crown-static.js` is a generated JavaScript declaration:
+`const RAITH_WASM = new Uint8Array([...]);`. It contains the original
+uncompressed WASM bytes as decimal byte literals (0–255). The complete
+`raith-crown-static.html` embeds this declaration verbatim and executes it
+synchronously using the existing Crown Sync presenter and input adapter.
+No dictionary, Base64, decompression, network or file selection is needed.
+CI checks exact byte equality, zero imports, ABI, first frame, keyboard
+and touch. The static literal is larger than gzip; it is intended for hosts
+that can pass data or files directly rather than generate the literal token
+by token. No direct ChatGPT file-to-preview API is assumed. The compact gzip
+fallback is still recommended for text-only transport.
