@@ -6,8 +6,8 @@
 <button id="start" style="width:100%;padding:12px;font-weight:bold" disabled>START RAITH</button>
 <button id="recheck" style="width:100%;padding:10px;margin-top:6px" disabled hidden>RECHECK GPU</button>
 <div id="repair-panel" hidden style="margin-top:12px">
-<button id="repair" style="width:100%;padding:16px;background:#8cff8c;color:#101510;font-weight:bold;border:0;border-radius:4px" disabled>INSTALL GPU</button>
-<div style="margin-top:8px">Embedded verified RAITH driver. No download or file picker.</div>
+<button id="repair" style="width:100%;padding:16px;background:#8cff8c;color:#101510;font-weight:bold;border:0;border-radius:4px" disabled>INSTALL RAITH GPU</button>
+<div style="margin-top:8px">Embedded raith.wasm driver, verified before installation. No download or file picker.</div>
 </div>
 </div>
 <pre id="status" style="background:#101510;color:#8cff8c;padding:12px;white-space:pre-wrap">RAITH: waiting for installed runtime</pre>
@@ -87,7 +87,7 @@ function unavailable(err){
  const missing=/not installed|version missing/i.test(msg);
  const corrupt=/integrity|manifest mismatch|SHA-256|ABI mismatch|Unexpected imports/i.test(msg);
  gpuState(missing?"GPU NOT INSTALLED":corrupt?"GPU INTEGRITY FAILED":"GPU UNAVAILABLE","#ff7777");
- s.textContent="RAITH GPU: FAIL | "+msg+(repairPanel?"\nTap INSTALL GPU below.":"\nUse the separate RAITH GPU installer, then RECHECK GPU.");
+ s.textContent="RAITH GPU: FAIL | "+msg+(repairPanel?"\nTap INSTALL RAITH GPU below.":"\nUse the separate RAITH GPU installer, then RECHECK GPU.");
 }
 async function checkGPU(){
  if(busy||running)return false;

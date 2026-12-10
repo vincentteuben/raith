@@ -7,7 +7,7 @@
 <button id="recheck" style="width:100%;padding:10px;margin-top:6px" disabled hidden>RECHECK GPU</button>
 <div id="repair-panel" hidden style="margin-top:12px">
 <label for="repair">INSTALL / REPAIR GPU</label>
-<div style="margin:6px 0">Download <a style="color:#8cff8c;text-decoration:underline" href="https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/raith-crown.wasm" target="_blank" rel="noopener noreferrer" download>raith-crown.wasm</a> and select the file.</div>
+<div style="margin:6px 0">Download <a style="color:#8cff8c;text-decoration:underline" href="https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/raith.wasm" target="_blank" rel="noopener noreferrer" download>raith.wasm</a> and select the file.</div>
 <input id="repair" type="file" style="display:block;width:100%;margin-top:5px" disabled>
 </div>
 </div>
@@ -88,7 +88,7 @@ function unavailable(err){
  const missing=/not installed|version missing/i.test(msg);
  const corrupt=/integrity|manifest mismatch|SHA-256|ABI mismatch|Unexpected imports/i.test(msg);
  gpuState(missing?"GPU NOT INSTALLED":corrupt?"GPU INTEGRITY FAILED":"GPU UNAVAILABLE","#ff7777");
- s.textContent="RAITH GPU: FAIL | "+msg+(repairPanel?"\nSelect the original raith-crown.wasm below.":"\nUse the separate RAITH GPU installer, then RECHECK GPU.");
+ s.textContent="RAITH GPU: FAIL | "+msg+(repairPanel?"\nSelect the original raith.wasm below.":"\nUse the separate RAITH GPU installer, then RECHECK GPU.");
 }
 async function checkGPU(){
  if(busy||running)return false;

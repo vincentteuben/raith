@@ -79,7 +79,7 @@ function unavailable(err){
  const missing=/not installed|version missing/i.test(msg);
  const corrupt=/integrity|manifest mismatch|SHA-256|ABI mismatch|Unexpected imports/i.test(msg);
  gpuState(missing?"GPU NOT INSTALLED":corrupt?"GPU INTEGRITY FAILED":"GPU UNAVAILABLE","#ff7777");
- s.textContent="RAITH GPU: FAIL | "+msg+(repairPanel?"\nSelect the original raith-crown.wasm below.":"\nUse the separate RAITH GPU installer, then RECHECK GPU.");
+ s.textContent="RAITH GPU: FAIL | "+msg+(repairPanel?"\nSelect the original raith.wasm below.":"\nUse the separate RAITH GPU installer, then RECHECK GPU.");
 }
 async function checkGPU(){
  if(busy||running)return false;
