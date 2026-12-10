@@ -95,3 +95,10 @@ For a new game, use the already installed **Crown Micro** runtime (it includes t
 
 Reference independent game: [raith-maze-installed.html](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-maze-installed.html), a small original maze chase fixture with pellets, ghosts, collisions, score and touch/arrow controls. Space/Enter restarts. It is a regression example, not the original arcade ROM. To test a *newly generated* Pac-Man-style game ask for a new app block, not the reference fixture. If the installed SHA changes, an explicit installation of that version is required; do not silently reinstall. No WASM source or binary changes are needed for this game.
 
+
+## GPU startup and recovery
+
+All installed templates automatically perform a read-only GPU preflight when their script starts. START RAITH remains disabled until the exact runtime passes integrity and ABI checks. Status shows DETECTING, GPU READY, NOT INSTALLED, INTEGRITY FAILED or UNAVAILABLE. START verifies again; a failure exposes RECHECK GPU. A failed check is not proof of deletion. No writes or automatic install occur in the standard templates.
+
+For an explicitly requested self-contained recovery flow, use [app recovery template](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-app-recovery.html) or [crown recovery template](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-crown-recovery.html). They have no embedded WASM or network access. Select the original [raith-crown.wasm](https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/raith-crown.wasm) to explicitly install/repair the exact verified runtime, then the app rechecks and enables START in the same chat. No writes occur without explicit file selection. If the user requests strictly read-only/no installation, use the standard installed template instead, and tell them to use the separate installer if needed. The installer also checks automatically before offering installation. Its phase percentages represent installation stages, not transfer or byte progress. No host restrictions are bypassed.
+

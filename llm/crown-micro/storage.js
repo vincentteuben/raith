@@ -3,9 +3,11 @@ const EXPECTED={schema:1,abi:1,kind:"crown",bytes:__BYTES__,fnv1a32:"__FNV_HEX__
 const DB="RAITH_GPU", STORE="runtime", KEY="crown-abi1:"+EXPECTED.sha256;
 function openStorage(write=false){
  return new Promise((ok,fail)=>{
-   const r=indexedDB.open(DB,1);
-   r.onupgradeneeded=()=>{if(!write){r.transaction.abort();return;}if(!r.result.objectStoreNames.contains(STORE))r.result.createObjectStore(STORE)};
-   r.onsuccess=()=>ok(r.result);r.onerror=()=>fail(r.error||Error("Storage unavailable"));r.onblocked=()=>fail(Error("Storage blocked"));
+   const r=indexedDB.open(DB,1);let absent=false,blocked=false;
+   r.onupgradeneeded=()=>{if(!write){absent=true;r.transaction.abort();return;}if(!r.result.objectStoreNames.contains(STORE))r.result.createObjectStore(STORE)};
+   r.onsuccess=()=>{if(blocked)r.result.close();else ok(r.result)};
+   r.onerror=()=>fail(absent?Error("GPU database not installed"):r.error||Error("Storage unavailable"));
+   r.onblocked=()=>{blocked=true;fail(Error("Storage blocked; close other GPU sessions and retry"))};
  });
 }
 async function verified(data){
@@ -28,7 +30,7 @@ async function readStorage(){
  const db=await openStorage();
  try{
    const record=await new Promise((ok,fail)=>{const tx=db.transaction(STORE,"readonly"),r=tx.objectStore(STORE).get(KEY);r.onsuccess=()=>ok(r.result);r.onerror=()=>fail(r.error);tx.onabort=()=>fail(tx.error||Error("Read aborted"))});
-   if(!record)throw Error("Runtime not installed: use RAITH installer");
+   if(!record)throw Error("GPU runtime not installed: expected Crown ABI 1 version missing");
    for(const k of Object.keys(EXPECTED))if(record.manifest?.[k]!==EXPECTED[k])throw Error("Stored manifest mismatch: "+k);
    return await verified(record.bytes);
  }finally{db.close()}

@@ -72,15 +72,26 @@ installer=pathlib.Path("llm/crown-micro/installer.html").read_text().replace("__
 (out/"raith-install.html").write_text(installer.replace("__PACKED64__",packed64))
 (out/"raith-install-file.html").write_text(installer.replace("__PACKED64__",""))
 readonly=storage.split("async function writeStorage(b)")[0]
-readonly=readonly.replace("openStorage(write=false)","openStorage()").replace('if(!write){r.transaction.abort();return;}if(!r.result.objectStoreNames.contains(STORE))r.result.createObjectStore(STORE)','r.transaction.abort()')
-installed=pathlib.Path("llm/crown-micro/installed.html").read_text().replace("__STORAGE_JS__",readonly)
+readonly=readonly.replace("openStorage(write=false)","openStorage()").replace('if(!write){absent=true;r.transaction.abort();return;}if(!r.result.objectStoreNames.contains(STORE))r.result.createObjectStore(STORE)','absent=true;r.transaction.abort()')
+boot_ui=pathlib.Path("llm/crown-micro/boot-ui.js").read_text()
+repair_ui=pathlib.Path("llm/crown-micro/recovery-ui.html").read_text()
+repair_js=pathlib.Path("llm/crown-micro/recovery-ui.js").read_text()
+def installed_template(name,recovery=False):
+    return (pathlib.Path("llm/crown-micro/"+name).read_text()
+        .replace("__STORAGE_JS__",storage if recovery else readonly)
+        .replace("__BOOT_UI_JS__",boot_ui)
+        .replace("__RECOVERY_UI__",repair_ui if recovery else "")
+        .replace("__RECOVERY_JS__",repair_js if recovery else ""))
+installed=installed_template("installed.html")
+(out/"raith-crown-recovery.html").write_text(installed_template("installed.html",True))
 assert "readwrite" not in installed and "atob(" not in installed and packed64 not in installed
 (out/"raith-crown-installed.html").write_text(installed)
 manifest["installation"]={"schema":1,"database":"RAITH_GPU","version":1,"store":"runtime","key":"crown-abi1:"+manifest["sha256"]}
 (out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
 
 # Generic apps reuse the same installed Crown ABI and exact storage key.
-app=pathlib.Path("llm/crown-micro/app-installed.html").read_text().replace("__STORAGE_JS__",readonly)
+app=installed_template("app-installed.html")
+(out/"raith-app-recovery.html").write_text(installed_template("app-installed.html",True))
 assert "readwrite" not in app and "atob(" not in app and packed64 not in app
 (out/"raith-app-installed.html").write_text(app)
 start=app.index("// BEGIN APPLICATION")

@@ -1,17 +1,17 @@
 <div style="font:15px system-ui;padding:16px;max-width:800px;margin:auto">
-<h2>RAITH GPU Installer</h2><p>Crown Micro · ABI 1 · one-time local installation</p>
-<progress id="progress" max="100" value="0" style="width:100%"></progress>
+<div style="background:#101510;color:#8cff8c;padding:12px;font-family:monospace"><b style="letter-spacing:2px">RAITH GPU</b> · INSTALL / REPAIR<br>Crown Micro · ABI 1 · 800 × 480 RGB565</div>
+<progress id="progress" max="100" value="0" style="width:100%;accent-color:#248a42"></progress>
 <pre id="status" style="white-space:pre-wrap">Waiting for script. Transfer time is not measured by this installer.</pre>
-<button id="install" style="padding:12px;width:100%">INSTALL RAITH (embedded gzip)</button>
-<label style="display:block;margin:12px 0">Or select original raith-crown.wasm: <input id="file" type="file"></label>
-<button id="check" style="padding:12px;width:100%">CHECK INSTALLED RUNTIME</button>
+<button id="install" style="padding:12px;width:100%" disabled>INSTALL RAITH (embedded gzip)</button>
+<label style="display:block;margin:12px 0">Or select original raith-crown.wasm: <input id="file" type="file" disabled></label>
+<button id="check" style="padding:12px;width:100%" disabled>CHECK INSTALLED RUNTIME</button>
 </div><script>
 (()=>{
 __STORAGE_JS__
 const $=id=>document.getElementById(id),payload="__PACKED64__";
 const s=$("status"),p=$("progress"),buttons=[$("install"),$("file"),$("check")];
 let busy=false;
-function stage(n,msg){p.value=n;s.textContent=msg}
+function stage(n,msg){p.value=n;s.textContent=msg;s.style.color=""}
 async function run(mode,file){
  if(busy)return;busy=true;buttons.forEach(b=>b.disabled=true);
  const t=performance.now();
@@ -36,12 +36,12 @@ async function run(mode,file){
    const v=await readStorage();
    if(v.e.llm_crown(0,0))throw Error("Crown smoke test failed");
    stage(100,"PASS | "+v.b.length+" bytes | "+v.integrity+" | ABI 1\nInstalled key: "+KEY+"\nTotal: "+Math.round(performance.now()-t)+" ms");
- }catch(e){s.textContent="FAIL: "+e.message;}
+ }catch(e){p.value=0;s.style.color="#d33";s.textContent="FAIL | "+e.message+"\nGPU NOT READY — select the original WASM to install/repair, or retry CHECK."; }
  finally{busy=false;buttons.forEach(b=>b.disabled=false);$("install").disabled=!payload}
 }
-$("install").disabled=!payload;$("install").onclick=()=>run("embedded");
+$("install").hidden=!payload;$("install").onclick=()=>run("embedded");
 $("file").onchange=()=>{const f=$("file").files[0];if(f) return run("file",f)};
 $("check").onclick=()=>run("check");
-stage(0,payload?"Ready. Click INSTALL RAITH.":"Ready. Select the original WASM file or check an existing installation.");
+return run("check");
 })();
 </script>

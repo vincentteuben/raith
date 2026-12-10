@@ -1,18 +1,19 @@
 <div style="max-width:800px;margin:auto;background:white;color:black">
 <canvas id="screen" width="800" height="480" tabindex="0" style="width:100%;height:auto;display:block;touch-action:none"></canvas>
-<button id="start" style="width:100%;padding:12px">START RAITH</button>
+<div style="background:#101510;color:#8cff8c;font:14px monospace;padding:12px">
+<b style="letter-spacing:2px">RAITH GPU</b> · ABI 1 · RGB565
+<div id="gpu-state" role="status" style="margin:8px 0;color:#eac96a">WAITING FOR SCRIPT</div>
+<button id="start" style="width:100%;padding:12px;font-weight:bold" disabled>START RAITH</button>
+<button id="recheck" style="width:100%;padding:10px;margin-top:6px" disabled hidden>RECHECK GPU</button>
+__RECOVERY_UI__
+</div>
 <pre id="status" style="background:#101510;color:#8cff8c;padding:12px;white-space:pre-wrap">RAITH: waiting for installed runtime</pre>
 </div><script>
 (()=>{
 __STORAGE_JS__
-const s=document.getElementById("status"),c=document.getElementById("screen"),start=document.getElementById("start");
-let running=false;
-start.onclick=async()=>{
-if(running)return;running=true;start.disabled=true;
-const boot=performance.now();
-s.textContent="RAITH: loading installed runtime";
-try{
-const {b,e,integrity}=await readStorage();
+__BOOT_UI_JS__
+__RECOVERY_JS__
+function launch({b,e,integrity},boot){
 const w=e.llm_width(),h=e.llm_height(),ctx=c.getContext("2d",{alpha:false}),img=ctx.createImageData(w,h);
 if(w!==800||h!==480||e.llm_version()!==1)throw Error("ABI mismatch");
 c.width=w;c.height=h;
@@ -40,10 +41,10 @@ ctx.putImageData(img,0,0);
 if(firstFrame===null)firstFrame=performance.now();else if(firstRaf===null)firstRaf=now;
 s.textContent="RAITH + RASTA + KEHMRA: PASS\nWASM: "+b.length+" bytes | "+integrity+" PASS | IndexedDB | imports 0\n800 × 480 RGB565 | Touch / arrow keys"+ "\nBoot to first frame: "+Math.round(firstFrame-boot)+" ms | WASM ready: "+Math.round(ready-boot)+" ms"+ "\nFirst animation callback: "+(firstRaf===null?"pending":Math.round(firstRaf-firstFrame)+" ms");
 requestAnimationFrame(frame);
-}catch(err){s.textContent="RAITH CROWN: FAIL\n"+err.message;running=false;start.disabled=false}
+}catch(err){appFailed(err)}
 }
 frame(performance.now());
-}catch(err){s.textContent="RAITH CROWN: FAIL\n"+err.message;running=false;start.disabled=false}
-};
+}
+return checkGPU();
 })();
 </script>

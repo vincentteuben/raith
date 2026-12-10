@@ -1,19 +1,20 @@
 <div style="max-width:800px;margin:auto;background:white;color:black">
 <canvas id="screen" width="800" height="480" tabindex="0" style="width:100%;height:auto;display:block;touch-action:none"></canvas>
-<button id="start" style="width:100%;padding:12px" disabled>START RAITH</button>
+<div style="background:#101510;color:#8cff8c;font:14px monospace;padding:12px">
+<b style="letter-spacing:2px">RAITH GPU</b> · ABI 1 · RGB565
+<div id="gpu-state" role="status" style="margin:8px 0;color:#eac96a">WAITING FOR SCRIPT</div>
+<button id="start" style="width:100%;padding:12px;font-weight:bold" disabled>START RAITH</button>
+<button id="recheck" style="width:100%;padding:10px;margin-top:6px" disabled hidden>RECHECK GPU</button>
+__RECOVERY_UI__
+</div>
 <pre id="status" style="background:#101510;color:#8cff8c;padding:12px;white-space:pre-wrap">RAITH: waiting for script</pre>
 </div>
 <script>
 (()=>{
 __STORAGE_JS__
-const c=document.getElementById("screen"),s=document.getElementById("status"),start=document.getElementById("start");
-let running=false;
-start.disabled=false;s.textContent="RAITH: ready; click START";
-start.onclick=async()=>{
-if(running)return;running=true;start.disabled=true;
-const boot=performance.now();s.textContent="RAITH: reading installed runtime";
-try{
-const {b,e,integrity}=await readStorage();
+__BOOT_UI_JS__
+__RECOVERY_JS__
+function launch({b,e,integrity},boot){
 const ready=performance.now();
 const w=e.llm_width(),h=e.llm_height();
 if(w!==800||h!==480||e.llm_version()!==1)throw Error("ABI mismatch");
@@ -69,10 +70,10 @@ function frame(now){
  s.textContent="RAITH GPU: PASS | IndexedDB | "+integrity+" PASS\nWASM: "+b.length+" bytes | imports 0 | 800 × 480 RGB565\nBoot: "+Math.round(first-boot)+" ms | WASM ready: "+Math.round(ready-boot)+" ms | FPS: "+(fps||"measuring")+(app.status?"\n"+app.status():"");}
 
  requestAnimationFrame(frame);
- }catch(err){s.textContent="RAITH APP: FAIL\n"+err.message;running=false;start.disabled=false}
+ }catch(err){appFailed(err)}
 }
 frame(last);
-}catch(err){s.textContent="RAITH BOOT: FAIL\n"+err.message;running=false;start.disabled=false}
-};
+}
+return checkGPU();
 })();
 </script>
