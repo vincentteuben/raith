@@ -45,7 +45,7 @@ records.get(key).bytes[0]^=1;app=host(loader);await app.ready;assert.equal(app.u
 setup=host(manual);await setup.ready;setup.ui.file.files=[{arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)}];await setup.ui.file.onchange();assert.match(setup.ui.status.textContent,/PASS/);assert.equal(writes,2);
 assert.ok(reads>=4);console.log("PASS: verified install, independent read-only context, real framebuffer/input, missing/corrupt runtime, manual fallback; mock IndexedDB");
 
-for(const name of ["raith-app-installed.html","raith-maze-installed.html"]){
+for(const name of ["raith-app-installed.html","raith-maze-installed.html","raith-hello-installed.html"]){
  const html=(await read(name)).toString();
  assert.ok(!/\batob\(|\bfetch\(|readwrite|createObjectStore|\.put\(/.test(html));
  const game=host(html);await game.ready;assert.equal(game.ui.start.disabled,false);assert.match(game.ui["gpu-state"].textContent,/READY/);assert.equal(game.canvas.style.display,"none");await game.ui.start.onclick();assert.equal(game.canvas.style.display,"block");assert.equal(game.ui.start.textContent,"GPU RUNNING");
@@ -57,6 +57,11 @@ for(const name of ["raith-app-installed.html","raith-maze-installed.html"]){
  const start=performance.now();for(let i=1;i<=5;i++)game.next()(start+i*100);
  game.canvas.onkeyup({code:"ArrowRight",preventDefault(){}});
  assert.notDeepEqual(game.frame(),first,"Maze moves using real GPU");
+ }else if(name.includes("hello")){
+ assert.match(game.ui.status.textContent,/HELLO WORLD/);
+ const rgba=game.frame();let white=0,cyan=0;
+ for(let i=0;i<rgba.length;i+=4){if(rgba[i]===255&&rgba[i+1]===255&&rgba[i+2]===255)white++;if(rgba[i]<110&&rgba[i+1]>200&&rgba[i+2]===255)cyan++;}
+ assert.ok(white>1000&&cyan>1000,"Real large vector text in framebuffer");
  }else{
  game.canvas.onpointerdown({pointerId:1,clientX:500,clientY:300});game.next()(performance.now()+16);assert.notDeepEqual(game.frame(),first);
  }
@@ -64,7 +69,7 @@ for(const name of ["raith-app-installed.html","raith-maze-installed.html"]){
  console.log(name+": PASS: real WASM framebuffer/input, read-only installed runtime");
 }
 
-for(const name of ["raith-app-recovery.html","raith-crown-recovery.html"]){
+for(const name of ["raith-app-recovery.html","raith-crown-recovery.html","raith-hello-recovery.html"]){
  records.delete(key);
  const html=(await read(name)).toString();
  assert.ok(!/\batob\(|\bfetch\(/.test(html));

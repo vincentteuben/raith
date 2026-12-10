@@ -23,7 +23,7 @@ async function verified(data){
  const m=new WebAssembly.Module(b);
  if(WebAssembly.Module.imports(m).length)throw Error("Unexpected imports");
  const e=new WebAssembly.Instance(m,{}).exports;e.__wasm_call_ctors();
- if(e.llm_version()!==1||e.llm_width()!==800||e.llm_height()!==480||typeof e.llm_crown!=="function"||typeof e.llm_rasta_line!=="function")throw Error("Crown ABI mismatch");
+ if(e.llm_version()!==1||e.llm_width()!==800||e.llm_height()!==480||typeof e.llm_crown!=="function"||typeof e.llm_rasta_line!=="function"||typeof e.llm_input!=="function"||typeof e.llm_input_capacity!=="function"||typeof e.llm_bitmap_text!=="function"||typeof e.llm_vector_text!=="function"||e.llm_input_capacity()!==1025)throw Error("Crown ABI mismatch");
  return {b,e,integrity};
 }
 async function readStorage(){

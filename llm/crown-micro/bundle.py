@@ -6,7 +6,7 @@ h=2166136261
 for byte in b:
     h=((h^byte)*16777619)&0xffffffff
 (out/"raith-crown.b64").write_text(encoded+"\n")
-manifest={"abi":1,"width":800,"height":480,"format":"RGB565","bytes":len(b),"sha256":hashlib.sha256(b).hexdigest(),"fnv1a32":f"{h:08x}","imports":0}
+manifest={"abi":1,"width":800,"height":480,"format":"RGB565","bytes":len(b),"sha256":hashlib.sha256(b).hexdigest(),"fnv1a32":f"{h:08x}","imports":0,"features":["crown","rasta-line","rasta-bitmap-text","kehmra-vector-text"]}
 (out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
 template=pathlib.Path("llm/crown-micro/demo.html").read_text()
 html=template.replace("__BASE64__",encoded).replace("__BYTES__",str(len(b))).replace("__FNV__",f"0x{h:08x}")
@@ -98,3 +98,10 @@ start=app.index("// BEGIN APPLICATION")
 end=app.index("// END APPLICATION",start)+len("// END APPLICATION")
 maze=pathlib.Path("llm/crown-micro/maze-chase.js").read_text().strip()
 (out/"raith-maze-installed.html").write_text(app[:start]+maze+app[end:])
+
+hello=pathlib.Path("llm/crown-micro/hello-world.js").read_text().strip()
+(out/"raith-hello-installed.html").write_text(app[:start]+hello+app[end:])
+recovery=installed_template("app-installed.html",True)
+start=recovery.index("// BEGIN APPLICATION")
+end=recovery.index("// END APPLICATION",start)+len("// END APPLICATION")
+(out/"raith-hello-recovery.html").write_text(recovery[:start]+hello+recovery[end:])

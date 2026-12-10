@@ -18,7 +18,7 @@ clang++ $flags $graphics -c "$deps/rasta/src/rasta.cpp" -o "$out/rasta.o"
 clang++ $flags $graphics -c "$out/kehmra_geometry.cpp" -o "$out/kehmra.o"
 clang++ $flags $graphics -c llm/crown-micro/crown.cpp -o "$out/crown.o"
 exports=""
-for name in llm_version llm_width llm_height llm_pixels llm_clear llm_pixel llm_get_pixel llm_rect llm_pointer llm_contact_count llm_contact llm_keys llm_key_state llm_reset_input llm_crown llm_rasta_line; do
+for name in llm_version llm_width llm_height llm_pixels llm_clear llm_pixel llm_get_pixel llm_rect llm_pointer llm_contact_count llm_contact llm_keys llm_key_state llm_reset_input llm_crown llm_rasta_line llm_input llm_input_capacity llm_bitmap_text llm_vector_text; do
     exports="$exports -Wl,--export=$name"
 done
 clang++ $flags -Wl,--no-entry -Wl,--export-memory -Wl,--export=__wasm_call_ctors -Wl,--strip-all $exports \

@@ -6,7 +6,7 @@ commands at build time; its actual rasterizer is extracted unchanged from
 the pinned KEHMRA source. RASTA is compiled from its pinned source. No
 Emscripten, WASI, runtime XML parser, runtime standard library, or imports.
 The small freestanding support layer supplies bounded allocation, sorting
-and geometry math. This is a crown/geometry target, not a general SVG loader.
+and geometry math. This is a crown/geometry/font target, not a general SVG loader.
 
 ```sh
 sh llm/build.sh --crown-micro
@@ -83,7 +83,7 @@ On 2026-12-10 a user observed a 34-byte WASM probe installed in IndexedDB and re
 1. For an explicit one-time installation, use [RAITH GPU installer](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-install.html) (gzip Base64, progress after script starts). If inline transport is too slow, use [file installer](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-install-file.html) and select the original [WASM](https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/raith-crown.wasm). Use the same distribution revision. Only store the user's requested public runtime; no personal data.
 2. Installation verifies size, FNV-1a, SHA-256 if WebCrypto exists, zero imports, ABI and Crown exports, then writes a versioned record and reads it back. Database RAITH_GPU version 1, object store runtime, key crown-abi1:<wasm SHA-256>. See the exact installation key in the generated manifest. Record fields: manifest (schema, abi, kind, bytes, fnv1a32, sha256), bytes (Uint8Array). Different builds coexist by hash.
 3. For a normal crown request, read only the [installed crown HTML](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-crown-installed.html) and present it interactively, click START RAITH. It has no embedded binary, network or write path, and aborts database creation. It verifies the installed bytes and draws using real Crown Micro WASM. Do not fetch the installer or payload for normal launch. If missing, report that an installation is needed; do not automatically install or silently substitute another renderer.
-4. The installed Crown Micro includes the actual RAITH core, RASTA line and KEHMRA crown renderer. It is not the optional arbitrary SVG/full graphics target. For other applications use the documented ABI; do not claim unsupported exports.
+4. The installed Crown Micro includes the actual RAITH core, RASTA line/bitmap font and KEHMRA crown/vector font renderer. It is not the optional arbitrary SVG/full graphics target. For other applications use the documented ABI; do not claim unsupported exports.
 5. Test a new chat with: "Read https://github.com/vincentteuben/raith/blob/main/llms.txt and show the original interactive KEHMRA crown using only the installed RAITH runtime in IndexedDB. No WASM payload, no fetch, no writes."
 
 CI uses a mock IndexedDB shared between independent JavaScript contexts and real WASM framebuffer/input tests. This is not a real browser persistence test. Never circumvent a host storage boundary.
@@ -91,7 +91,7 @@ CI uses a mock IndexedDB shared between independent JavaScript contexts and real
 
 ## Installed apps / games (preferred)
 
-For a new game, use the already installed **Crown Micro** runtime (it includes the complete Micro core ABI). No separate core installation is needed. Read [raith-app-installed.html](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-app-installed.html) and replace only the BEGIN APPLICATION / END APPLICATION block with the requested game. The loader uses the same content-addressed runtime as the crown. Do not fetch any WASM or installer, write storage, or replace the renderer. The app block defines `const app={init(gpu){},frame(gpu,dt,seconds){},status(){return "optional HUD text"}}`; init/status optional. All visual game graphics must use gpu.clear/pixel/rect/line; Canvas is only the RGB565 presenter. `gpu.line(x,y,X,Y,rgba)` calls real RASTA, color 0xRRGGBBAA. Other colors are RGB565. Keyboard masks and touch coordinates below. For touch on iPad, implement game direction using gpu.contacts(), not a keyboard-only game. Focus the canvas for keyboard controls. The start button is disabled until script readiness and first-frame timing excludes host generation.
+For a new game, use the already installed **Crown Micro** runtime (it includes the complete Micro core ABI). No separate core installation is needed. Read [raith-app-installed.html](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-app-installed.html) and replace only the BEGIN APPLICATION / END APPLICATION block with the requested game. The loader uses the same content-addressed runtime as the crown. Do not fetch any WASM or installer, write storage, or replace the renderer. The app block defines `const app={init(gpu){},frame(gpu,dt,seconds){},status(){return "optional HUD text"}}`; init/status optional. All visual game graphics must use gpu.clear/pixel/rect/line/bitmapText/vectorText; Canvas is only the RGB565 presenter. `gpu.line(x,y,X,Y,rgba)` calls real RASTA, color 0xRRGGBBAA. Other colors are RGB565. Keyboard masks and touch coordinates below. For touch on iPad, implement game direction using gpu.contacts(), not a keyboard-only game. Focus the canvas for keyboard controls. The start button is disabled until script readiness and first-frame timing excludes host generation.
 
 Reference independent game: [raith-maze-installed.html](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-maze-installed.html), a small original maze chase fixture with pellets, ghosts, collisions, score and touch/arrow controls. Space/Enter restarts. It is a regression example, not the original arcade ROM. To test a *newly generated* Pac-Man-style game ask for a new app block, not the reference fixture. If the installed SHA changes, an explicit installation of that version is required; do not silently reinstall. No WASM source or binary changes are needed for this game.
 
@@ -104,3 +104,23 @@ For an explicitly requested self-contained recovery flow, use [app recovery temp
 
 
 The normal interactive crown request uses the recovery template with automatic preflight and an explicit file picker only on failure. The framebuffer is hidden until a real frame has been presented; the disabled START button becomes GPU RUNNING. Strict read-only requests use the installed template without recovery.
+
+## Native font API (font-enabled Crown Micro)
+
+- `gpu.bitmapText(x,y,string,scale,rgba)`: genuine RASTA system bitmap font; top-left, integer scale 1–16.
+- `gpu.vectorText(x,baseline,string,size,rgba)`: genuine pinned KEHMRA vector outlines, compiled at build time and rendered with KEHMRA's anti-aliased path renderer; integer em size 1–512, fixed advance of one em, newline advances 1.25 em.
+- Both use 0xRRGGBBAA, ASCII (unsupported characters become '?'), up to 1024 characters, return 0 on success. No Canvas text or separate renderer.
+- ABI 1 is extended additively: `llm_input()`, `llm_input_capacity()` (1025 bytes), `llm_bitmap_text(x,y,scale,rgba,n)`, `llm_vector_text(x,baseline,size,rgba,n)`. Write n ASCII bytes to input before calling; runtime terminates the string. Old content-addressed installs remain intact; explicitly install the new verified SHA once.
+
+Hello World: [recovery demo](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-hello-recovery.html) or [read-only demo](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-hello-installed.html). Use these only after the font-enabled distribution is published by successful CI (check SOURCE_COMMIT.txt and manifest features). For a new text app use the official installed/recovery app template and the APIs above.
+
+```js
+const app = {
+  init(gpu) {
+    gpu.clear(0);
+    gpu.vectorText(115,188,"Hello",115,0xffffffff);
+    gpu.vectorText(65,345,"World!",115,0x55eeffff);
+  },
+  frame() {}
+};
+```

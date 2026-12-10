@@ -65,3 +65,41 @@ for e in shapes[1:]:
 (out/"crown_commands.inc").write_text("\n".join(commands)+"\n")
 assert ')RAITHSVG"' not in svg
 (out/"crown_svg.inc").write_text('R"RAITHSVG('+svg+')RAITHSVG"')
+
+# Compile the pinned original KEHMRA glyph outlines, not a substitute font.
+font = (deps / "kehmra/src/vector_font.inc").read_text()
+glyphs = re.findall(r'R"GLYPH\((.*?)\)GLYPH"', font, re.S)
+assert len(glyphs) == 94 and re.search(r'k_glyphs\[\]\s*=\s*\{\s*nullptr,', font)
+ops, coords, offsets = [], [], [(0, 0), (0, 0)]
+for glyph in glyphs:
+    tokens = re.findall(r"[A-Za-z]|[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?", glyph)
+    assert re.sub(r"[\s,]", "", glyph) == "".join(tokens)
+    i = 0
+    cmd = None
+    while i < len(tokens):
+        if tokens[i].isalpha():
+            cmd = tokens[i]
+            i += 1
+        assert cmd in ("M", "L", "C", "z", "Z"), cmd
+        count = {"M":2, "L":2, "C":6, "z":0, "Z":0}[cmd]
+        assert i + count <= len(tokens)
+        args = tokens[i:i+count]
+        assert all(not a.isalpha() for a in args)
+        ops.append({"M":0, "L":1, "C":2, "z":3, "Z":3}[cmd])
+        coords.extend(f(a) for a in args)
+        i += count
+        if cmd == "M":
+            cmd = "L"
+        elif not count:
+            cmd = None
+    offsets.append((len(ops), len(coords)))
+assert len(offsets) == 96 and len(ops) < 65536 and len(coords) < 65536
+def array(name, kind, values, n=16):
+    return "static constexpr " + kind + " " + name + "[] = {\n" + "\n".join(
+        ",".join(values[i:i+n]) + "," for i in range(0, len(values), n)) + "\n};\n"
+(out / "font_commands.inc").write_text(
+    "// Generated from pinned KEHMRA vector_font.inc; do not edit.\n"
+    + array("font_ops", "uint8_t", list(map(str, ops)))
+    + array("font_coords", "float", coords, 8)
+    + array("font_op_offsets", "uint16_t", [str(a) for a,b in offsets])
+    + array("font_coord_offsets", "uint16_t", [str(b) for a,b in offsets]))
