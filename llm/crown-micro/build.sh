@@ -34,3 +34,5 @@ c++ $native llm/crown-micro/reference.cpp "$out"/native-*.o -o "$out/reference"
 "$out/reference" "$out/reference.rgb565"
 node llm/crown-micro/test.mjs
 python3 llm/crown-micro/bundle.py "$out"
+
+node llm/crown-micro/inline-test.mjs

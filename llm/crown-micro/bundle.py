@@ -11,3 +11,18 @@ manifest={"abi":1,"width":800,"height":480,"format":"RGB565","bytes":len(b),"sha
 template=pathlib.Path("llm/crown-micro/demo.html").read_text()
 html=template.replace("__BASE64__",encoded).replace("__BYTES__",str(len(b))).replace("__FNV__",f"0x{h:08x}")
 (out/"raith-crown.html").write_text(html)
+
+# Lossless, deterministic compressed transport for interactive hosts.
+import gzip
+packed=gzip.compress(b,compresslevel=9,mtime=0)
+packed64=base64.b64encode(packed).decode("ascii")
+chunks=[packed64[i:i+80] for i in range(0,len(packed64),80)]
+assert gzip.decompress(packed)==b
+(out/"raith-crown.gz.b64").write_text(packed64+"\n")
+manifest.update({"gzip_bytes":len(packed),"gzip_base64_chars":len(packed64),"gzip_sha256":hashlib.sha256(packed).hexdigest()})
+(out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
+fragment=pathlib.Path("llm/crown-micro/inline.html").read_text()
+fragment=fragment.replace("__GZIP_CHUNKS__",json.dumps(chunks,indent=2)).replace("__GZIP_BYTES__",str(len(packed))).replace("__BYTES__",str(len(b))).replace("__FNV__",f"0x{h:08x}").replace("__SHA256__",manifest["sha256"])
+(out/"raith-crown-inline.html").write_text(fragment)
+(out/"raith-crown-auto.html").write_text('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RAITH Crown Micro Auto</title>\n'+fragment)
+print("Compressed crown:",len(b),"->",len(packed),"bytes;",len(packed64),"Base64 characters")

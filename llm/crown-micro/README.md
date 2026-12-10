@@ -24,3 +24,7 @@ Output: `.pio/build/LLM/crown-micro/raith-crown.wasm`,
 Open the self-contained HTML locally, or embed the exact verified bytes in
 an authorized interactive host. Do not fetch from within a restricted host.
 The HTML canvas only converts and presents the RAITH framebuffer.
+
+## Automatic inline boot
+
+The build also emits `raith-crown.gz.b64`, `raith-crown-inline.html`, and `raith-crown-auto.html`. Gzip is lossless; it does not change the renderer or WASM. The fragment boots automatically using the browser's native `DecompressionStream('gzip')`, validates the recovered WASM and then runs the same animation and input code. No network or file selection. The manifest includes compressed size and SHA-256. `inline-test.mjs` verifies exact decompression and executes the generated script against a minimal canvas host in Node, checking the actual framebuffer and touch. Actual chat-client support must be verified separately.

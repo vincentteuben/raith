@@ -4,6 +4,8 @@
 
 ## Crown Micro (freestanding graphics)
 
+Preferred automatic path: [compressed inline HTML](https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/raith-crown-inline.html). The exact gzip/Base64 payload is embedded, inflated with the host's DecompressionStream, verified (length, FNV-1a, SHA-256 if supported), then instantiated with zero imports. No fetch, file picker or external assets. Use authorized exact HTML embedding only; preserve the payload byte for byte. [Standalone auto-start HTML](https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/raith-crown-auto.html), [compressed payload](https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/raith-crown.gz.b64), [manifest](https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/manifest.json). If exact embedding or gzip is not supported, use the existing verified standalone/raw Base64 file workflow; report the limitation.
+
 - [Crown Micro](llm/crown-micro/README.md): build `sh llm/build.sh --crown-micro`. Original crown compiled to genuine KEHMRA drawing commands, with RASTA and RAITH, no Emscripten or runtime imports. CI artifact `raith-crown-micro` and release `llm-crown-micro` are published only after tests pass. Use the verified exact binary and the provided HTML; do not substitute a renderer.
 
 ## Micro target (freestanding RAITH hardware only)
