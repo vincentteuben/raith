@@ -8,7 +8,7 @@
 </div><script>
 (()=>{
 // Explicit user-installed runtime; no network or host-specific APIs.
-const EXPECTED={schema:1,abi:1,kind:"crown",bytes:12786,fnv1a32:"4b98ee51",sha256:"115b055a4426b2efdbe5aa2aa482cff91cf51f8f9615994f0349ebb95febe017"};
+const EXPECTED={schema:1,abi:1,kind:"crown",bytes:57806,fnv1a32:"114625f6",sha256:"9e31f26e61179d6ad270f8850c05c87fc4dafc3813265c92d0f3478bfc9b85ec"};
 const DB="RAITH_GPU", STORE="runtime", KEY="crown-abi1:"+EXPECTED.sha256;
 function openStorage(write=false){
  return new Promise((ok,fail)=>{
@@ -32,7 +32,7 @@ async function verified(data){
  const m=new WebAssembly.Module(b);
  if(WebAssembly.Module.imports(m).length)throw Error("Unexpected imports");
  const e=new WebAssembly.Instance(m,{}).exports;e.__wasm_call_ctors();
- if(e.llm_version()!==1||e.llm_width()!==800||e.llm_height()!==480||typeof e.llm_crown!=="function"||typeof e.llm_rasta_line!=="function")throw Error("Crown ABI mismatch");
+ if(e.llm_version()!==1||e.llm_width()!==800||e.llm_height()!==480||typeof e.llm_crown!=="function"||typeof e.llm_rasta_line!=="function"||typeof e.llm_input!=="function"||typeof e.llm_input_capacity!=="function"||typeof e.llm_bitmap_text!=="function"||typeof e.llm_vector_text!=="function"||e.llm_input_capacity()!==1025)throw Error("Crown ABI mismatch");
  return {b,e,integrity};
 }
 async function readStorage(){

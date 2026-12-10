@@ -3,20 +3,26 @@
   "width": 800,
   "height": 480,
   "format": "RGB565",
-  "bytes": 12786,
-  "sha256": "115b055a4426b2efdbe5aa2aa482cff91cf51f8f9615994f0349ebb95febe017",
-  "fnv1a32": "4b98ee51",
+  "bytes": 57806,
+  "sha256": "9e31f26e61179d6ad270f8850c05c87fc4dafc3813265c92d0f3478bfc9b85ec",
+  "fnv1a32": "114625f6",
   "imports": 0,
-  "gzip_bytes": 6600,
-  "gzip_base64_chars": 8800,
-  "gzip_sha256": "0555b270ff65418ce4adf2f524d2f902ddfbb7c2a8987b5669cbcc7e54836d8b",
-  "static_js_bytes": 37048,
-  "static_html_bytes": 40242,
+  "features": [
+    "crown",
+    "rasta-line",
+    "rasta-bitmap-text",
+    "kehmra-vector-text"
+  ],
+  "gzip_bytes": 31751,
+  "gzip_base64_chars": 42336,
+  "gzip_sha256": "5665c1aa79a73921f1faf66330b46150c5a09e0cfa79b73b084b5188ada7f850",
+  "static_js_bytes": 178266,
+  "static_html_bytes": 181460,
   "installation": {
     "schema": 1,
     "database": "RAITH_GPU",
     "version": 1,
     "store": "runtime",
-    "key": "crown-abi1:115b055a4426b2efdbe5aa2aa482cff91cf51f8f9615994f0349ebb95febe017"
+    "key": "crown-abi1:9e31f26e61179d6ad270f8850c05c87fc4dafc3813265c92d0f3478bfc9b85ec"
   }
 }
