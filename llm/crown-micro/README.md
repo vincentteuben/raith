@@ -39,3 +39,13 @@ if it remains visible, script startup has not been confirmed by the host.
 CI checks exact payload equality, synchronous first frame, touch and keyboard
 in a minimal Node canvas host. SHA-256 remains in the build manifest; the
 sync runtime checks FNV-1a, not SHA-256. Chat-client execution is separate.
+
+## Transport-first launch
+
+Prefer a supported exact-file handoff to an executable preview when available.
+RAITH does not itself implement a ChatGPT-specific direct file transport.
+Otherwise `raith-crown-compact.html` reduces HTML overhead while preserving
+the exact gzip payload, framebuffer, touch and keyboard. It checks FNV-1a and
+length, zero imports and ABI; SHA-256 is in the manifest. The tiny
+`transport-probe.html` returns WASM 42 and reports script-local boot time;
+it is a transport control, not a graphics test.
