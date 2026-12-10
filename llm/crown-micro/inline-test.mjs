@@ -12,9 +12,14 @@ assert.equal(compressed.length,manifest.gzip_bytes);
 assert.equal(createHash("sha256").update(compressed).digest("hex"),manifest.gzip_sha256);
 assert.deepEqual(gunzipSync(compressed),bytes);
 assert.ok(compressed.length<bytes.length);
-for (const name of ["raith-crown-inline.html","raith-crown-sync.html"]) {
+for (const name of ["raith-crown-inline.html","raith-crown-sync.html","raith-crown-compact.html"]) {
 const sync=name.includes("-sync");
 const html=(await read(name)).toString();
+if(name.includes("-compact")) {
+    const match=html.match(/atob\("([A-Za-z0-9+/=]+)"\)/);
+    assert.ok(match,"Embedded compact gzip payload");
+    assert.deepEqual(Buffer.from(match[1],"base64"),compressed);
+}
 if(sync) {
     assert.ok(!/\b(?:async|await|DecompressionStream|crypto|fetch)\b/.test(html));
     const match=html.match(/atob\((\[[\s\S]*?\])\.join\(""\)\)/);

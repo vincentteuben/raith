@@ -1,0 +1,10 @@
+undefined
+## Transport-first launch
+
+Prefer a supported exact-file handoff to an executable preview when available.
+RAITH does not itself implement a ChatGPT-specific direct file transport.
+Otherwise `raith-crown-compact.html` reduces HTML overhead while preserving
+the exact gzip payload, framebuffer, touch and keyboard. It checks FNV-1a and
+length, zero imports and ABI; SHA-256 is in the manifest. The tiny
+`transport-probe.html` returns WASM 42 and reports script-local boot time;
+it is a transport control, not a graphics test.

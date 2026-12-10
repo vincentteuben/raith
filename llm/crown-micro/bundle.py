@@ -32,3 +32,8 @@ sync_template=pathlib.Path("llm/crown-micro/sync.html").read_text()
 sync_chunks=[encoded[i:i+80] for i in range(0,len(encoded),80)]
 sync=sync_template.replace("__BASE64_CHUNKS__",json.dumps(sync_chunks,indent=2)).replace("__BYTES__",str(len(b))).replace("__FNV__",f"0x{h:08x}")
 (out/"raith-crown-sync.html").write_text(sync)
+
+# Compact inline fallback: same gzip bytes and renderer, shorter host adapter.
+compact=pathlib.Path("llm/crown-micro/compact.html").read_text().replace("__GZIP_BASE64__",packed64).replace("__BYTES__",str(len(b))).replace("__FNV__",f"0x{h:08x}")
+assert len(compact.encode())<len(fragment.encode())
+(out/"raith-crown-compact.html").write_text(compact)
