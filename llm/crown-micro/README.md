@@ -75,3 +75,16 @@ and touch. The static literal is larger than gzip; it is intended for hosts
 that can pass data or files directly rather than generate the literal token
 by token. No direct ChatGPT file-to-preview API is assumed. The compact gzip
 fallback is still recommended for text-only transport.
+
+## Installed runtime (preferred for repeat launches)
+
+On 2026-12-10 a user observed a 34-byte WASM probe installed in IndexedDB and retrieved from a separate ChatGPT iPad chat in 6 ms. Full Crown Micro installation, app restart persistence and other hosts remain unverified. Storage is local to the host/browser profile and may be cleared or isolated; do not assume cross-host availability.
+
+1. For an explicit one-time installation, use [RAITH GPU installer](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-install.html) (gzip Base64, progress after script starts). If inline transport is too slow, use [file installer](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-install-file.html) and select the original [WASM](https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/raith-crown.wasm). Use the same distribution revision. Only store the user's requested public runtime; no personal data.
+2. Installation verifies size, FNV-1a, SHA-256 if WebCrypto exists, zero imports, ABI and Crown exports, then writes a versioned record and reads it back. Database RAITH_GPU version 1, object store runtime, key crown-abi1:<wasm SHA-256>. See the exact installation key in the generated manifest. Record fields: manifest (schema, abi, kind, bytes, fnv1a32, sha256), bytes (Uint8Array). Different builds coexist by hash.
+3. For a normal crown request, read only the [installed crown HTML](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-crown-installed.html) and present it interactively, click START RAITH. It has no embedded binary, network or write path, and aborts database creation. It verifies the installed bytes and draws using real Crown Micro WASM. Do not fetch the installer or payload for normal launch. If missing, report that an installation is needed; do not automatically install or silently substitute another renderer.
+4. The installed Crown Micro includes the actual RAITH core, RASTA line and KEHMRA crown renderer. It is not the optional arbitrary SVG/full graphics target. For other applications use the documented ABI; do not claim unsupported exports.
+5. Test a new chat with: "Read https://github.com/vincentteuben/raith/blob/main/llms.txt and show the original interactive KEHMRA crown using only the installed RAITH runtime in IndexedDB. No WASM payload, no fetch, no writes."
+
+CI uses a mock IndexedDB shared between independent JavaScript contexts and real WASM framebuffer/input tests. This is not a real browser persistence test. Never circumvent a host storage boundary.
+

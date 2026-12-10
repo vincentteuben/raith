@@ -64,3 +64,17 @@ assert "__WASM_VARIABLE__" not in static
 manifest["static_js_bytes"]=len((literal+"\n").encode())
 manifest["static_html_bytes"]=len(static.encode())
 (out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
+
+# Content-addressed installation. Only the installer contains the payload.
+storage=pathlib.Path("llm/crown-micro/storage.js").read_text()
+storage=storage.replace("__BYTES__",str(len(b))).replace("__FNV_HEX__",manifest["fnv1a32"]).replace("__SHA256__",manifest["sha256"])
+installer=pathlib.Path("llm/crown-micro/installer.html").read_text().replace("__STORAGE_JS__",storage)
+(out/"raith-install.html").write_text(installer.replace("__PACKED64__",packed64))
+(out/"raith-install-file.html").write_text(installer.replace("__PACKED64__",""))
+readonly=storage.split("async function writeStorage(b)")[0]
+readonly=readonly.replace("openStorage(write=false)","openStorage()").replace('if(!write){r.transaction.abort();return;}if(!r.result.objectStoreNames.contains(STORE))r.result.createObjectStore(STORE)','r.transaction.abort()')
+installed=pathlib.Path("llm/crown-micro/installed.html").read_text().replace("__STORAGE_JS__",readonly)
+assert "readwrite" not in installed and "atob(" not in installed and packed64 not in installed
+(out/"raith-crown-installed.html").write_text(installed)
+manifest["installation"]={"schema":1,"database":"RAITH_GPU","version":1,"store":"runtime","key":"crown-abi1:"+manifest["sha256"]}
+(out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")

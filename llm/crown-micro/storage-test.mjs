@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {webcrypto} from "node:crypto";
+import vm from "node:vm";
+const root=new URL("../../.pio/build/LLM/crown-micro/",import.meta.url);
+const read=name=>readFile(new URL(name,root));
+const manifest=JSON.parse(await read("manifest.json")),bytes=await read("raith-crown.wasm");
+const records=new Map();let exists=false,writes=0,reads=0;
+const defer=fn=>queueMicrotask(fn);
+const indexedDB={open(name,version){
+ assert.equal(name,"RAITH_GPU");assert.equal(version,1);
+ const r={};defer(()=>{
+ let aborted=false;
+ const db={close(){},objectStoreNames:{contains:k=>exists&&k==="runtime"},createObjectStore(k){assert.equal(k,"runtime");exists=true},transaction(k,mode){
+ assert.equal(k,"runtime");const tx={objectStore(){return {
+ get(key){assert.equal(mode,"readonly");reads++;const q={};defer(()=>{q.result=structuredClone(records.get(key));q.onsuccess()});return q},
+ put(value,key){assert.equal(mode,"readwrite");writes++;records.set(key,structuredClone(value));defer(()=>tx.oncomplete())}
+ }} };return tx;
+ }};
+ r.result=db;r.transaction={abort(){aborted=true}};
+ if(!exists)r.onupgradeneeded?.();
+ if(aborted){r.error=Error("No database");r.onerror();}else r.onsuccess();
+ });return r;
+}};
+function host(html){
+ const ui=Object.fromEntries(["status","progress","install","file","check","start"].map(k=>[k,{textContent:"",disabled:false}]));
+ let frame,next;
+ const canvas={width:800,height:480,getContext(){return {createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)}},putImageData(img){frame=Buffer.from(img.data)}}},getBoundingClientRect(){return {left:0,top:0,width:800,height:480}},focus(){},setPointerCapture(){},hasPointerCapture(){return true}};
+ const context={indexedDB,crypto:webcrypto,Uint8Array,WebAssembly,performance,atob,Blob,Response,DecompressionStream,document:{getElementById:id=>id==="screen"?canvas:ui[id]},requestAnimationFrame:fn=>{next=fn}};
+ vm.runInNewContext(html.split("<script>")[1].split("</script>")[0],context);
+ return {ui,canvas,frame:()=>frame,next:()=>next};
+}
+const installer=(await read("raith-install.html")).toString(),manual=(await read("raith-install-file.html")).toString(),loader=(await read("raith-crown-installed.html")).toString();
+assert.ok(!/\batob\(|\bfetch\(|readwrite|createObjectStore|\.put\(/.test(loader));
+assert.ok(!/\bfetch\(/.test(installer));assert.match(manual,/payload=""/);
+let app=host(loader);await app.ui.start.onclick();assert.match(app.ui.status.textContent,/FAIL/);assert.equal(exists,false);
+let setup=host(installer);await setup.ui.install.onclick();assert.match(setup.ui.status.textContent,/PASS.*SHA-256/);assert.equal(setup.ui.progress.value,100);
+const key=manifest.installation.key;assert.deepEqual(Buffer.from(records.get(key).bytes),bytes);assert.equal(writes,1);
+await setup.ui.check.onclick();assert.match(setup.ui.status.textContent,/PASS/);assert.equal(writes,1);
+app=host(loader);await app.ui.start.onclick();assert.match(app.ui.status.textContent,/PASS.*[\s\S]*IndexedDB/);
+assert.ok(app.frame().some((v,i)=>i%4!==3&&v!==255));assert.equal(writes,1);
+const first=app.frame();app.canvas.onpointerdown({pointerId:1,clientX:500,clientY:300});app.next()(performance.now()+16);assert.notDeepEqual(app.frame(),first);
+app.canvas.onpointerup({pointerId:1,clientX:500,clientY:300});const touched=app.frame();app.canvas.onkeydown({key:"ArrowRight",preventDefault(){}});app.next()(performance.now()+100);assert.notDeepEqual(app.frame(),touched);
+records.get(key).bytes[0]^=1;app=host(loader);await app.ui.start.onclick();assert.match(app.ui.status.textContent,/FAIL.*[\s\S]*integrity mismatch/);assert.equal(writes,1);
+setup=host(manual);setup.ui.file.files=[{arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)}];await setup.ui.file.onchange();assert.match(setup.ui.status.textContent,/PASS/);assert.equal(writes,2);
+assert.ok(reads>=4);console.log("PASS: verified install, independent read-only context, real framebuffer/input, missing/corrupt runtime, manual fallback; mock IndexedDB");

@@ -1,0 +1,47 @@
+<div style="font:15px system-ui;padding:16px;max-width:800px;margin:auto">
+<h2>RAITH GPU Installer</h2><p>Crown Micro · ABI 1 · one-time local installation</p>
+<progress id="progress" max="100" value="0" style="width:100%"></progress>
+<pre id="status" style="white-space:pre-wrap">Waiting for script. Transfer time is not measured by this installer.</pre>
+<button id="install" style="padding:12px;width:100%">INSTALL RAITH (embedded gzip)</button>
+<label style="display:block;margin:12px 0">Or select original raith-crown.wasm: <input id="file" type="file"></label>
+<button id="check" style="padding:12px;width:100%">CHECK INSTALLED RUNTIME</button>
+</div><script>
+(()=>{
+__STORAGE_JS__
+const $=id=>document.getElementById(id),payload="__PACKED64__";
+const s=$("status"),p=$("progress"),buttons=[$("install"),$("file"),$("check")];
+let busy=false;
+function stage(n,msg){p.value=n;s.textContent=msg}
+async function run(mode,file){
+ if(busy)return;busy=true;buttons.forEach(b=>b.disabled=true);
+ const t=performance.now();
+ try{
+   if(mode!=="check"){
+     stage(10,"Reading installation bytes...");
+     let b;
+     if(mode==="file"){b=new Uint8Array(await file.arrayBuffer());}
+     else{
+       if(!payload)throw Error("No embedded payload. Select the original WASM file.");
+       stage(25,"Decoding gzip Base64...");
+       const p=Uint8Array.from(atob(payload),x=>x.charCodeAt(0));
+       stage(40,"Decompressing original WASM...");
+       b=new Uint8Array(await new Response(new Blob([p]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+     }
+     stage(55,"Verifying WASM and ABI...");
+     const v=await verified(b);
+     stage(70,"Installing verified runtime...");
+     await writeStorage(v.b);
+   }
+   stage(85,"Reading installed runtime...");
+   const v=await readStorage();
+   if(v.e.llm_crown(0,0))throw Error("Crown smoke test failed");
+   stage(100,"PASS | "+v.b.length+" bytes | "+v.integrity+" | ABI 1\nInstalled key: "+KEY+"\nTotal: "+Math.round(performance.now()-t)+" ms");
+ }catch(e){s.textContent="FAIL: "+e.message;}
+ finally{busy=false;buttons.forEach(b=>b.disabled=false);$("install").disabled=!payload}
+}
+$("install").disabled=!payload;$("install").onclick=()=>run("embedded");
+$("file").onchange=()=>{const f=$("file").files[0];if(f) return run("file",f)};
+$("check").onclick=()=>run("check");
+stage(0,payload?"Ready. Click INSTALL RAITH.":"Ready. Select the original WASM file or check an existing installation.");
+})();
+</script>

@@ -8,9 +8,21 @@
 - **Original moving KEHMRA crown:** Crown Micro, the genuine pinned RAITH + RASTA + KEHMRA stack. Original SVG is compiled into KEHMRA geometry commands at build time. Its runtime exports crown and RASTA line, not arbitrary SVG/text. Use the complete tested crown demo.
 - **Arbitrary SVG/vector text:** optional full graphics target; larger Emscripten bundle. See [programming guide](llm/README.md). Do not confuse its API with Micro.
 
+## Installed runtime (preferred for repeat launches)
+
+On 2026-12-10 a user observed a 34-byte WASM probe installed in IndexedDB and retrieved from a separate ChatGPT iPad chat in 6 ms. Full Crown Micro installation, app restart persistence and other hosts remain unverified. Storage is local to the host/browser profile and may be cleared or isolated; do not assume cross-host availability.
+
+1. For an explicit one-time installation, use [RAITH GPU installer](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-install.html) (gzip Base64, progress after script starts). If inline transport is too slow, use [file installer](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-install-file.html) and select the original [WASM](https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/raith-crown.wasm). Use the same distribution revision. Only store the user's requested public runtime; no personal data.
+2. Installation verifies size, FNV-1a, SHA-256 if WebCrypto exists, zero imports, ABI and Crown exports, then writes a versioned record and reads it back. Database RAITH_GPU version 1, object store runtime, key crown-abi1:<wasm SHA-256>. See the exact installation key in the generated manifest. Record fields: manifest (schema, abi, kind, bytes, fnv1a32, sha256), bytes (Uint8Array). Different builds coexist by hash.
+3. For a normal crown request, read only the [installed crown HTML](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-crown-installed.html) and present it interactively, click START RAITH. It has no embedded binary, network or write path, and aborts database creation. It verifies the installed bytes and draws using real Crown Micro WASM. Do not fetch the installer or payload for normal launch. If missing, report that an installation is needed; do not automatically install or silently substitute another renderer.
+4. The installed Crown Micro includes the actual RAITH core, RASTA line and KEHMRA crown renderer. It is not the optional arbitrary SVG/full graphics target. For other applications use the documented ABI; do not claim unsupported exports.
+5. Test a new chat with: "Read https://github.com/vincentteuben/raith/blob/main/llms.txt and show the original interactive KEHMRA crown using only the installed RAITH runtime in IndexedDB. No WASM payload, no fetch, no writes."
+
+CI uses a mock IndexedDB shared between independent JavaScript contexts and real WASM framebuffer/input tests. This is not a real browser persistence test. Never circumvent a host storage boundary.
+
 ## Obtain exact, tested runtime
 
-Preferred: generated ordinary GitHub files (branch `llm-dist`, created by successful CI; read SOURCE_COMMIT.txt and the manifest from the same commit). Fetch them using the assistant's available GitHub/file tools **before** creating the interactive output. This is not a request for the interactive application's JavaScript to fetch anything.
+For explicit installation or legacy fallback: generated ordinary GitHub files (branch `llm-dist`, created by successful CI; read SOURCE_COMMIT.txt and the manifest from the same commit). Fetch them using the assistant's available GitHub/file tools **before** creating the interactive output. This is not a request for the interactive application's JavaScript to fetch anything.
 
 - [Distribution source revision](https://github.com/vincentteuben/raith/blob/llm-dist/SOURCE_COMMIT.txt)
 - [Core app inline template, ready to run](https://github.com/vincentteuben/raith/blob/llm-dist/core/raith-app-inline.html)
@@ -25,6 +37,8 @@ Preferred: generated ordinary GitHub files (branch `llm-dist`, created by succes
 If the distribution branch is unavailable, obtain the artifact ZIP from the newest **successful main** run of [Crown Micro CI](https://github.com/vincentteuben/raith/actions/workflows/llm-crown-micro.yml) (artifact `raith-crown-micro`) or [Micro CI](https://github.com/vincentteuben/raith/actions/workflows/llm-micro.yml) (artifact `raith-llm-micro`). Crown release fallback: [inline HTML](https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/raith-crown-inline.html), [standalone HTML](https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/raith-crown-auto.html), [manifest](https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/manifest.json). Alternatively build from the checked-out source: `sh llm/build.sh --micro` or `sh llm/build.sh --crown-micro`.
 
 ## Execute inside an interactive host
+
+For an installed runtime, follow the read-only procedure above first. The following steps apply to explicit installation or legacy inline transport.
 
 1. Obtain the actual generated HTML and manifest from the same revision. If possible verify the decoded WASM length and SHA-256 using a file/code tool; the generated loader also validates length and FNV-1a, checks zero imports and ABI 1. Crown loader uses gzip DecompressionStream and SHA-256 if available.
 2. Use the host's supported interactive HTML execution mechanism, preserving the exact generated payload. For the crown, first prefer an explicitly supported direct file-to-preview handoff of the existing standalone HTML; do not assume one exists. If unavailable, use the compact gzip fragment unchanged. Use Sync for diagnosing unavailable gzip, not as the fastest transport. No extra tests, builds or analysis are needed for a normal launch; the generated loader checks integrity itself. If the static `RAITH Sync: waiting for script` remains visible, the host has not confirmed script startup. For a new Micro app, replace only the marked application block (BEGIN APPLICATION through END APPLICATION); keep the loader, payload, framebuffer presenter and input adapter. Render application graphics exclusively through the real RAITH API.
