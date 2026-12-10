@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 const out=new URL("../../.pio/build/LLM/crown-micro/",import.meta.url);
-const bytes=await readFile(new URL("raith-crown.wasm",out));
+const bytes=await readFile(new URL("raith.wasm",out));
 const ref=await readFile(new URL("reference.rgb565",out));
 const module=new WebAssembly.Module(bytes);
 assert.deepEqual(WebAssembly.Module.imports(module),[]);

@@ -5,7 +5,7 @@ import {createHash} from "node:crypto";
 import vm from "node:vm";
 const out=new URL("../../.pio/build/LLM/crown-micro/",import.meta.url);
 const read=name=>readFile(new URL(name,out));
-const bytes=await read("raith-crown.wasm");
+const bytes=await read("raith.wasm");
 const manifest=JSON.parse(await read("manifest.json"));
 const compressed=Buffer.from((await read("raith-crown.gz.b64")).toString().trim(),"base64");
 assert.equal(compressed.length,manifest.gzip_bytes);

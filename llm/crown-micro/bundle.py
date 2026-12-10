@@ -1,6 +1,6 @@
 import base64, hashlib, json, pathlib, sys
 out=pathlib.Path(sys.argv[1])
-b=(out/"raith-crown.wasm").read_bytes()
+b=(out/"raith.wasm").read_bytes()
 encoded=base64.b64encode(b).decode("ascii")
 h=2166136261
 for byte in b:
@@ -112,7 +112,7 @@ mobile_js=pathlib.Path("llm/crown-micro/mobile-ui.js").read_text().replace("__PA
 def mobile_template(name):
     return (pathlib.Path("llm/crown-micro/"+name).read_text()
         .replace("__STORAGE_JS__",storage)
-        .replace("__BOOT_UI_JS__",boot_ui.replace("Select the original raith-crown.wasm below.","Tap INSTALL GPU below."))
+        .replace("__BOOT_UI_JS__",boot_ui.replace("Select the original raith.wasm below.","Tap INSTALL RAITH GPU below."))
         .replace("__RECOVERY_UI__",mobile_ui)
         .replace("__RECOVERY_JS__",mobile_js))
 (out/"raith-crown-mobile.html").write_text(mobile_template("installed.html"))

@@ -19,8 +19,16 @@ zero imports, and repeated rendering without linear memory growth.
 Tiny cross-platform rounding differences are allowed in the WASM comparison
 (128 pixels max, 4 native RGB565 channel steps max). No fallback renderer.
 
-Output: `.pio/build/LLM/crown-micro/raith-crown.wasm`,
+Output: `.pio/build/LLM/crown-micro/raith.wasm`,
 `raith-crown.b64`, `raith-crown.html` and `manifest.json`.
+The legacy `raith-crown.wasm` filename is a byte-identical compatibility alias.
+The canonical driver is `raith.wasm`; the crown is an application. The existing
+content-addressed storage key remains unchanged.
+
+Mobile: use the generated mobile template for an explicit INSTALL RAITH GPU click
+and then START RAITH. It requires no download or file picker. An HTML release
+link is a standalone download, not a launch button or in-chat installation.
+If the host cannot transfer the exact template, report that limitation.
 Open the self-contained HTML locally, or embed the exact verified bytes in
 an authorized interactive host. Do not fetch from within a restricted host.
 The HTML canvas only converts and presents the RAITH framebuffer.
@@ -80,7 +88,7 @@ fallback is still recommended for text-only transport.
 
 On 2026-12-10 a user observed a 34-byte WASM probe installed in IndexedDB and retrieved from a separate ChatGPT iPad chat in 6 ms. The user subsequently reported successful full Crown Micro installation and a separate-chat crown launch: 12,786 bytes, SHA-256 and FNV-1a PASS, zero imports, 10 ms WASM ready, 18 ms first framebuffer, 6 ms first animation callback; about 30 s before the start button became usable. App restart persistence and other hosts remain unverified. Storage is local to the host/browser profile and may be cleared or isolated; do not assume cross-host availability.
 
-1. For an explicit one-time installation, use [RAITH GPU installer](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-install.html) (gzip Base64, progress after script starts). If inline transport is too slow, use [file installer](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-install-file.html) and select the original [WASM](https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/raith-crown.wasm). Use the same distribution revision. Only store the user's requested public runtime; no personal data.
+1. For an explicit one-time installation, use [RAITH GPU installer](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-install.html) (gzip Base64, progress after script starts). If inline transport is too slow, use [file installer](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-install-file.html) and select the original [WASM](https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/raith.wasm). Use the same distribution revision. Only store the user's requested public runtime; no personal data.
 2. Installation verifies size, FNV-1a, SHA-256 if WebCrypto exists, zero imports, ABI and Crown exports, then writes a versioned record and reads it back. Database RAITH_GPU version 1, object store runtime, key crown-abi1:<wasm SHA-256>. See the exact installation key in the generated manifest. Record fields: manifest (schema, abi, kind, bytes, fnv1a32, sha256), bytes (Uint8Array). Different builds coexist by hash.
 3. For a normal crown request, read only the [installed crown HTML](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-crown-installed.html) and present it interactively, click START RAITH. It has no embedded binary, network or write path, and aborts database creation. It verifies the installed bytes and draws using real Crown Micro WASM. Do not fetch the installer or payload for normal launch. If missing, report that an installation is needed; do not automatically install or silently substitute another renderer.
 4. The installed Crown Micro includes the actual RAITH core, RASTA line/bitmap font and KEHMRA crown/vector font renderer. It is not the optional arbitrary SVG/full graphics target. For other applications use the documented ABI; do not claim unsupported exports.
@@ -100,7 +108,7 @@ Reference independent game: [raith-maze-installed.html](https://github.com/vince
 
 All installed templates automatically perform a read-only GPU preflight when their script starts. START RAITH remains disabled until the exact runtime passes integrity and ABI checks. Status shows DETECTING, GPU READY, NOT INSTALLED, INTEGRITY FAILED or UNAVAILABLE. START verifies again; a failure exposes RECHECK GPU. A failed check is not proof of deletion. No writes or automatic install occur in the standard templates.
 
-For an explicitly requested self-contained recovery flow, use [app recovery template](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-app-recovery.html) or [crown recovery template](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-crown-recovery.html). They have no embedded WASM or network access. Select the original [raith-crown.wasm](https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/raith-crown.wasm) to explicitly install/repair the exact verified runtime, then the app rechecks and enables START in the same chat. No writes occur without explicit file selection. If the user requests strictly read-only/no installation, use the standard installed template instead, and tell them to use the separate installer if needed. The installer also checks automatically before offering installation. Its phase percentages represent installation stages, not transfer or byte progress. No host restrictions are bypassed.
+For an explicitly requested self-contained recovery flow, use [app recovery template](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-app-recovery.html) or [crown recovery template](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-crown-recovery.html). They have no embedded WASM or network access. Select the original [raith.wasm](https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/raith.wasm) to explicitly install/repair the exact verified runtime, then the app rechecks and enables START in the same chat. No writes occur without explicit file selection. If the user requests strictly read-only/no installation, use the standard installed template instead, and tell them to use the separate installer if needed. The installer also checks automatically before offering installation. Its phase percentages represent installation stages, not transfer or byte progress. No host restrictions are bypassed.
 
 
 The normal interactive crown request uses the recovery template with automatic preflight and an explicit file picker only on failure. The framebuffer is hidden until a real frame has been presented; the disabled START button becomes GPU RUNNING. Strict read-only requests use the installed template without recovery.

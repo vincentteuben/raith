@@ -22,7 +22,9 @@ for name in llm_version llm_width llm_height llm_pixels llm_clear llm_pixel llm_
     exports="$exports -Wl,--export=$name"
 done
 clang++ $flags -Wl,--no-entry -Wl,--export-memory -Wl,--export=__wasm_call_ctors -Wl,--strip-all $exports \
-    "$out/core.o" "$out/support.o" "$out/rasta.o" "$out/kehmra.o" "$out/crown.o" -o "$out/raith-crown.wasm"
+    "$out/core.o" "$out/support.o" "$out/rasta.o" "$out/kehmra.o" "$out/crown.o" -o "$out/raith.wasm"
+# Legacy filename alias, identical bytes; keep old release links working.
+cp "$out/raith.wasm" "$out/raith-crown.wasm"
 # Native reference: original, unmodified SVG parser and the same pinned renderer.
 native="-std=c++17 -O2 -ffp-contract=off"
 c++ $native -Iinclude -I"$contracts" -c src/llm.cpp -o "$out/native-core.o"

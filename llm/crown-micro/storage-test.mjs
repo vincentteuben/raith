@@ -4,7 +4,8 @@ import {webcrypto} from "node:crypto";
 import vm from "node:vm";
 const root=new URL("../../.pio/build/LLM/crown-micro/",import.meta.url);
 const read=name=>readFile(new URL(name,root));
-const manifest=JSON.parse(await read("manifest.json")),bytes=await read("raith-crown.wasm");
+const manifest=JSON.parse(await read("manifest.json")),bytes=await read("raith.wasm");
+assert.deepEqual(await read("raith-crown.wasm"),bytes,"legacy alias must match canonical RAITH driver");
 const records=new Map();let exists=false,writes=0,reads=0;
 const defer=fn=>queueMicrotask(fn);
 const indexedDB={open(name,version){
