@@ -1,0 +1,13 @@
+{
+  "repository": "vincentteuben/atum",
+  "revision": "65175be4a159e4bb28d744048e84f912344766cd",
+  "manifest": {
+    "schema": 1,
+    "key": "raith-v1",
+    "abi": 1,
+    "kind": "crown",
+    "bytes": 57806,
+    "fnv1a32": "114625f6",
+    "sha256": "9e31f26e61179d6ad270f8850c05c87fc4dafc3813265c92d0f3478bfc9b85ec"
+  }
+}

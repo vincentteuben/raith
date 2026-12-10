@@ -1,14 +1,20 @@
+# RAITH — start here (current LLM target)
+
+For **any new game or interactive application**, including the exact request “Read https://github.com/vincentteuben/raith and build a simple Tetris”, fetch the official [RAITH app template on main](https://github.com/vincentteuben/raith/blob/main/llm/crown-micro/raith-app.html). Present it in a supported interactive host, replacing ONLY the BEGIN APPLICATION / END APPLICATION block with original application code for the requested task. No installer, no payload, no network in the app, no new WASM. The template automatically boots RAITH through its pinned target bootstrap dependency, ATUM. The application uses only the existing gpu API described below: gpu.clear/pixel/rect/line/bitmapText/vectorText, keys and contacts. Canvas is only the real RGB565 presenter. Implement touch controls for iPad. No start click is required. Report actual errors; if the host cannot execute it, state that. Do not select older RAITH_GPU templates for normal applications.
+
+For the original crown, use the [official managed crown launcher](https://github.com/vincentteuben/atum/blob/main/demo/raith-managed.html), unchanged. For explicit installation only, follow [ATUM's instructions](https://github.com/vincentteuben/atum/blob/main/llms.txt); normal launch is read-only. The installed 57,806-byte RAITH binary is pinned; legacy KHEPRA-managed records are supported by ATUM's read-only compatibility. The user need not mention ATUM. RAITH application logic does not access IndexedDB or know target transport. The previously accepted crown works on iPad; generated applications using this new integration still require real-device acceptance. Older RAITH-owned installation/boot routes below are historical/explicit compatibility only, not the default.
+
 # RAITH — virtual graphics card for LLM applications
 
 > RAITH is a real C++ virtual display and input device, compiled to WebAssembly. ABI v1. 800×480 RGB565. No server, external runtime imports, or Emscripten required for the Micro targets.
 
-## Quick start — interactive KEHMRA crown
+## Historical quick start — interactive KEHMRA crown
 
 Minimal request: "Read https://github.com/vincentteuben/raith/blob/main/llms.txt and show the interactive KEHMRA crown."
 
 For this request, fetch only the official [crown recovery HTML](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-crown-recovery.html) and present its original interactive HTML in the chat. Do not fetch the installer, binary payload or other assets unless explicitly needed. No builds, separate tests or alternative renderer. The recovery template detects the installed GPU automatically; START RAITH appears enabled after verification, and the actual framebuffer is displayed only after the first real frame. If missing, the template shows a download link and file picker for the original WASM. The user must explicitly select the file before any installation. If the user requests strictly read-only or no installation, use [crown installed HTML](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-crown-installed.html) instead. If interactive execution is unsupported, explain and link the official template. Do not claim a successful launch until actually confirmed.
 
-## Mobile / file picker unavailable
+## Legacy mobile / file picker unavailable
 
 If the user requests Android/mobile or cannot select a file, use [crown mobile HTML](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-crown-mobile.html) or [app mobile HTML](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-app-mobile.html). For new apps replace only the marked application block. These contain the exact generated gzip WASM; preserve the payload unchanged using a supported interactive host handoff. No external fetch or file picker. Read-only preflight happens first; if missing, tap INSTALL RAITH GPU to verify and store the runtime, then START RAITH. Never install without the explicit click. These are larger than the normal recovery templates, and Android execution remains unverified. If exact interactive handoff is unavailable, say that in-chat installation cannot be performed on this host. Do not present an HTML release download as an OPEN or START RAITH button: Android may download the HTML rather than execute it. Only if the user requests a standalone file, offer the [standalone mobile crown HTML download](https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/raith-crown-mobile.html), explicitly labeled as an HTML download requiring a separate compatible browser. The canonical [RAITH GPU binary](https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/raith.wasm) is a WASM download, not a mobile installation method; it cannot populate IndexedDB by itself. Do not claim installation in the chat from external browser success. Use only after the new distribution is published.
 
@@ -20,7 +26,7 @@ The canonical driver filename is `raith.wasm`; crown and games are applications 
 - **Original moving KEHMRA crown:** Crown Micro, the genuine pinned RAITH + RASTA + KEHMRA stack. Original SVG is compiled into KEHMRA geometry commands at build time. Its font-enabled runtime exports crown, RASTA line/bitmap text and KEHMRA vector text, not arbitrary SVG. Use the complete tested crown demo.
 - **Arbitrary SVG:** optional full graphics target; larger Emscripten bundle. See [programming guide](llm/README.md). Do not confuse its API with Micro.
 
-## Installed runtime (preferred for repeat launches)
+## Legacy installed runtime (explicit compatibility only)
 
 On 2026-12-10 a user observed a 34-byte WASM probe installed in IndexedDB and retrieved from a separate ChatGPT iPad chat in 6 ms. The user subsequently reported successful full Crown Micro installation and a separate-chat crown launch: 12,786 bytes, SHA-256 and FNV-1a PASS, zero imports, 10 ms WASM ready, 18 ms first framebuffer, 6 ms first animation callback; about 30 s before the start button became usable. App restart persistence and other hosts remain unverified. Storage is local to the host/browser profile and may be cleared or isolated; do not assume cross-host availability.
 
@@ -32,7 +38,7 @@ On 2026-12-10 a user observed a 34-byte WASM probe installed in IndexedDB and re
 
 CI uses a mock IndexedDB shared between independent JavaScript contexts and real WASM framebuffer/input tests. This is not a real browser persistence test. Never circumvent a host storage boundary.
 
-## Installed apps / games (preferred)
+## Legacy installed apps / games (explicit compatibility only)
 
 For a new game, use the already installed **Crown Micro** runtime (it includes the complete Micro core ABI). No separate core installation is needed. Read [raith-app-installed.html](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-app-installed.html) and replace only the BEGIN APPLICATION / END APPLICATION block with the requested game. The loader uses the same content-addressed runtime as the crown. Do not fetch any WASM or installer, write storage, or replace the renderer. The app block defines `const app={init(gpu){},frame(gpu,dt,seconds){},status(){return "optional HUD text"}}`; init/status optional. All visual game graphics must use gpu.clear/pixel/rect/line/bitmapText/vectorText; Canvas is only the RGB565 presenter. `gpu.line(x,y,X,Y,rgba)` calls real RASTA, color 0xRRGGBBAA. Other colors are RGB565. Keyboard masks and touch coordinates below. For touch on iPad, implement game direction using gpu.contacts(), not a keyboard-only game. Focus the canvas for keyboard controls. The start button is disabled until successful GPU preflight and first-frame timing excludes host generation.
 

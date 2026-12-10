@@ -1,5 +1,7 @@
 # RAITH agent instructions
 
+For new interactive apps, the authoritative entry point is main/llms.txt and llm/crown-micro/raith-app.html. Replace only the application block. ATUM handles target boot; no legacy RAITH_GPU installer or storage access from application code. The older routes below are explicit compatibility only.
+
 For requests to create a RAITH application, use the LLM target and read llm/README.md first.
 Use the documented API, not imagined functions. Generate an ES module with a default export
 containing init(gpu) (optional) and frame(gpu, dt, seconds). Never include a second renderer:

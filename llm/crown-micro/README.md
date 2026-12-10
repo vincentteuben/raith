@@ -1,5 +1,7 @@
 # RAITH LLM Crown Micro
 
+**Current default for new apps:** [raith-app.html](raith-app.html), auto-boot via the pinned ATUM target adapter. All older RAITH_GPU installation and recovery sections below are historical/explicit compatibility only. See ../../llms.txt.
+
 Original KEHMRA crown on RAITH and RASTA, using direct Clang/LLD.
 The pinned original SVG is converted into native KEHMRA move/cubic/ellipse
 commands at build time; its actual rasterizer is extracted unchanged from

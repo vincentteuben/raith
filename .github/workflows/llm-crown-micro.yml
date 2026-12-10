@@ -18,6 +18,14 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y clang lld
       - run: sh llm/build.sh --crown-micro
       - run: node llm/crown-micro/storage-test.mjs
+      - uses: actions/checkout@v4
+        with:
+          repository: vincentteuben/atum
+          ref: 65175be4a159e4bb28d744048e84f912344766cd
+          path: .pio/atum-bootstrap
+          persist-credentials: false
+      - run: node llm/crown-micro/render-atum.mjs --check
+      - run: node llm/crown-micro/atum-test.mjs .pio/atum-bootstrap
       - uses: actions/upload-artifact@v4
         with:
           name: raith-crown-micro

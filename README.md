@@ -1,5 +1,7 @@
 # RAITH
 
+**New apps:** [read llms.txt](llms.txt) and use the [current RAITH app template](llm/crown-micro/raith-app.html). ATUM is the target bootstrap, not the application API.
+
 Portable application runtime implementing the real PocketOS-Contracts Display and Touch interfaces. No RASTA, KEHMRA or PocketOS dependency.
 
 ## Build
@@ -59,3 +61,9 @@ The tested distribution is published as ordinary text files on [llm-dist](https:
 Installed applications now have automatic GPU detection before START and an optional explicit local-file recovery template; see llms.txt. No changes to the WASM ABI or existing release tag.
 
 Quick demo prompt: `Read https://github.com/vincentteuben/raith/blob/main/llms.txt and show the interactive KEHMRA crown.` The default crown demo detects the GPU and offers explicit local file recovery only when needed. The framebuffer appears after the first real frame.
+
+## Current RAITH application entry point
+
+For new LLM apps start at [llm/crown-micro/raith-app.html](llm/crown-micro/raith-app.html), replacing only the marked application block. RAITH uses ATUM as a target bootstrap dependency (pinned source revision `65175be4a159e4bb28d744048e84f912344766cd`); the application API and original 57,806-byte WASM are unchanged. ATUM owns storage and transport. Normal launch is automatic, read-only and has no payload, install or network. Legacy RAITH-owned recovery and transport templates remain for explicitly requested compatibility only. See [llms.txt](llms.txt).
+
+Acceptance prompt: `Read https://github.com/vincentteuben/raith and build a simple Tetris.` Actual iPad game execution still needs verification.
