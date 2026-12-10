@@ -1,0 +1,39 @@
+<div style="font:16px system-ui;padding:16px;max-width:640px;margin:auto">
+<h3>RAITH separate-file transport probe</h3>
+<pre id="status" style="white-space:pre-wrap">Waiting for script</pre>
+<label>Manual control: select probe-42.wasm or probe-42.bin
+<input id="file" type="file"></label>
+<div id="drop" style="border:1px dashed gray;padding:20px;margin-top:12px">Or drop the binary here</div>
+<button id="run" disabled>WASM +42</button>
+<pre id="result">Clicks: 0 | Result: 0</pre>
+</div><script>
+(()=>{
+const t=performance.now(),$=id=>document.getElementById(id);
+let instance=null,clicks=0,sum=0;
+$("status").textContent="Script ready | "+Math.round(performance.now()-t)+" ms\nWaiting for separate binary; no embedded WASM";
+function loadProbe(data,mode="explicit data handoff"){
+  instance=null;clicks=0;sum=0;$("run").disabled=true;$("result").textContent="Clicks: 0 | Result: 0";
+  try{
+    const b=data instanceof Uint8Array?data:new Uint8Array(data);
+    let hash=2166136261;for(const x of b)hash=Math.imul(hash^x,16777619)>>>0;
+    if(b.length!==34||hash!==0xf7553e25)throw Error("Binary integrity mismatch");
+    const start=performance.now(),m=new WebAssembly.Module(b);
+    if(WebAssembly.Module.imports(m).length)throw Error("Unexpected imports");
+    instance=new WebAssembly.Instance(m,{});
+    const n=instance.exports.f();if(n!==42)throw Error("Expected 42");
+    $("status").textContent="PASS | "+mode+" | "+b.length+" bytes | WASM "+n+" | compile/run "+Math.round(performance.now()-start)+" ms";
+    $("run").disabled=false;return true;
+  }catch(e){instance=null;$("status").textContent="FAIL | "+mode+" | "+e.message;return false;}
+}
+globalThis.loadProbe=loadProbe;
+async function fromFile(file,mode){
+  if(!file)return;
+  try{loadProbe(await file.arrayBuffer(),mode)}catch(e){instance=null;$("run").disabled=true;$("status").textContent="FAIL | "+e.message}
+}
+$("file").onchange=e=>fromFile(e.target.files[0],"manual file input");
+$("drop").ondragover=e=>e.preventDefault();
+$("drop").ondrop=e=>{e.preventDefault();return fromFile(e.dataTransfer.files[0],"manual drop")};
+$("run").onclick=()=>{if(instance){clicks++;sum+=instance.exports.f();$("result").textContent="Clicks: "+clicks+" | Result: "+sum}};
+if(globalThis.RAITH_PROBE_BYTES!==undefined)loadProbe(globalThis.RAITH_PROBE_BYTES,"prebound data");
+})();
+</script>

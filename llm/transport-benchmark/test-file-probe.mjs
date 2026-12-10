@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import vm from "node:vm";
+const root=new URL("./",import.meta.url);
+const bytes=await readFile(new URL("probe-42.wasm",root));
+assert.deepEqual(bytes,await readFile(new URL("probe-42.bin",root)));
+const html=await readFile(new URL("probe-file.html",root),"utf8");
+assert.ok(!/\bfetch\s*\(|\batob\s*\(|new Uint8Array\(\[/.test(html));
+const script=html.split("<script>")[1].split("</script>")[0];
+function host(prebound){
+ const ui=Object.fromEntries(["status","file","drop","run","result"].map(id=>[id,{textContent:"",disabled:id==="run"}]));
+ const context={document:{getElementById:id=>ui[id]},performance,WebAssembly,Uint8Array};
+ if(prebound)context.RAITH_PROBE_BYTES=bytes;
+ vm.runInNewContext(script,context);
+ return {ui,context};
+}
+let {ui,context}=host(false);
+assert.match(ui.status.textContent,/Waiting for separate binary/);assert.equal(ui.run.disabled,true);
+assert.equal(context.loadProbe(new Uint8Array([0])),false);
+assert.match(ui.status.textContent,/FAIL/);
+assert.equal(context.loadProbe(bytes),true);assert.match(ui.status.textContent,/PASS.*explicit data handoff.*WASM 42/);
+for(let i=0;i<3;i++)ui.run.onclick();
+assert.equal(ui.result.textContent,"Clicks: 3 | Result: 126");
+({ui,context}=host(true));assert.match(ui.status.textContent,/PASS.*prebound data/);
+({ui,context}=host(false));
+const file={arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)};
+await ui.file.onchange({target:{files:[file]}});assert.match(ui.status.textContent,/PASS.*manual file input/);
+({ui,context}=host(false));
+await ui.drop.ondrop({preventDefault(){},dataTransfer:{files:[file]}});assert.match(ui.status.textContent,/PASS.*manual drop/);
+console.log("PASS: empty host, corrupt data rejection, explicit and prebound data, file and drop, WASM 42, clicks 126");

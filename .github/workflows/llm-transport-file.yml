@@ -1,0 +1,19 @@
+name: RAITH transport file probe
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'llm/transport-benchmark/**'
+      - '.github/workflows/llm-transport-file.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node llm/transport-benchmark/test-file-probe.mjs
