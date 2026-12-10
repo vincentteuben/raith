@@ -1,5 +1,5 @@
 <div style="max-width:800px;margin:auto;background:white;color:black">
-<canvas id="screen" width="800" height="480" tabindex="0" style="width:100%;height:auto;display:block;touch-action:none"></canvas>
+<canvas id="screen" width="800" height="480" tabindex="0" style="width:100%;height:auto;display:none;touch-action:none"></canvas>
 <div style="background:#101510;color:#8cff8c;font:14px monospace;padding:12px">
 <b style="letter-spacing:2px">RAITH GPU</b> · ABI 1 · RGB565
 <div id="gpu-state" role="status" style="margin:8px 0;color:#eac96a">WAITING FOR SCRIPT</div>
@@ -38,6 +38,7 @@ if(e.llm_crown(x+24*Math.sin(t*.7),y+12*Math.sin(t*.5)))throw Error("KEHMRA draw
 const pixels=new Uint8Array(e.memory.buffer,e.llm_pixels(),w*h*2);
 for(let i=0;i<w*h;i++){const p=pixels[2*i]*256+pixels[2*i+1];img.data[4*i]=((p>>11)&31)*255/31;img.data[4*i+1]=((p>>5)&63)*255/63;img.data[4*i+2]=(p&31)*255/31;img.data[4*i+3]=255}
 ctx.putImageData(img,0,0);
+firstFrameVisible();
 if(firstFrame===null)firstFrame=performance.now();else if(firstRaf===null)firstRaf=now;
 s.textContent="RAITH + RASTA + KEHMRA: PASS\nWASM: "+b.length+" bytes | "+integrity+" PASS | IndexedDB | imports 0\n800 × 480 RGB565 | Touch / arrow keys"+ "\nBoot to first frame: "+Math.round(firstFrame-boot)+" ms | WASM ready: "+Math.round(ready-boot)+" ms"+ "\nFirst animation callback: "+(firstRaf===null?"pending":Math.round(firstRaf-firstFrame)+" ms");
 requestAnimationFrame(frame);

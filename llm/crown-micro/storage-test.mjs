@@ -23,10 +23,10 @@ const indexedDB={open(name,version){
  });return r;
 }};
 function host(html){
- const ui=Object.fromEntries(["status","progress","install","file","check","start","recheck","gpu-state","repair"].map(k=>[k,{textContent:"",disabled:false,style:{},hidden:false}]));
+ const ui=Object.fromEntries(["status","progress","install","file","check","start","recheck","gpu-state","repair","repair-panel"].filter(k=>html.includes('id="'+k+'"')).map(k=>[k,{textContent:"",disabled:false,style:{},hidden:k==="repair-panel"}]));
  let frame,next;
- const canvas={width:800,height:480,getContext(){return {createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)}},putImageData(img){frame=Buffer.from(img.data)}}},getBoundingClientRect(){return {left:0,top:0,width:800,height:480}},focus(){},setPointerCapture(){},hasPointerCapture(){return true}};
- const context={indexedDB,crypto:webcrypto,Uint8Array,WebAssembly,performance,atob,Blob,Response,DecompressionStream,document:{getElementById:id=>id==="screen"?canvas:ui[id]},requestAnimationFrame:fn=>{next=fn}};
+ const canvas={width:800,height:480,style:{display:"none"},getContext(){return {createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)}},putImageData(img){frame=Buffer.from(img.data)}}},getBoundingClientRect(){return {left:0,top:0,width:800,height:480}},focus(){},setPointerCapture(){},hasPointerCapture(){return true}};
+ const context={indexedDB,crypto:webcrypto,Uint8Array,WebAssembly,performance,atob,Blob,Response,DecompressionStream,document:{getElementById:id=>id==="screen"?canvas:ui[id]||null},requestAnimationFrame:fn=>{next=fn}};
  const ready=vm.runInNewContext(html.split("<script>")[1].split("</script>")[0],context);
  return {ui,canvas,ready,frame:()=>frame,next:()=>next};
 }
@@ -37,7 +37,7 @@ let app=host(loader);await app.ready;assert.match(app.ui.status.textContent,/FAI
 let setup=host(installer);await setup.ready;assert.match(setup.ui.status.textContent,/FAIL/);await setup.ui.install.onclick();assert.match(setup.ui.status.textContent,/PASS.*SHA-256/);assert.equal(setup.ui.progress.value,100);
 const key=manifest.installation.key;assert.deepEqual(Buffer.from(records.get(key).bytes),bytes);assert.equal(writes,1);
 await setup.ui.check.onclick();assert.match(setup.ui.status.textContent,/PASS/);assert.equal(writes,1);
-await app.ui.recheck.onclick();assert.equal(app.ui.start.disabled,false);await app.ui.start.onclick();assert.match(app.ui.status.textContent,/PASS.*[\s\S]*IndexedDB/);
+await app.ui.recheck.onclick();assert.equal(app.ui.start.disabled,false);assert.equal(app.canvas.style.display,"none");await app.ui.start.onclick();assert.equal(app.canvas.style.display,"block");assert.equal(app.ui.start.textContent,"GPU RUNNING");assert.equal(app.ui.start.disabled,true);assert.match(app.ui.status.textContent,/PASS.*[\s\S]*IndexedDB/);
 assert.ok(app.frame().some((v,i)=>i%4!==3&&v!==255));assert.equal(writes,1);
 const first=app.frame();app.canvas.onpointerdown({pointerId:1,clientX:500,clientY:300});app.next()(performance.now()+16);assert.notDeepEqual(app.frame(),first);
 app.canvas.onpointerup({pointerId:1,clientX:500,clientY:300});const touched=app.frame();app.canvas.onkeydown({key:"ArrowRight",preventDefault(){}});app.next()(performance.now()+100);assert.notDeepEqual(app.frame(),touched);
@@ -48,7 +48,7 @@ assert.ok(reads>=4);console.log("PASS: verified install, independent read-only c
 for(const name of ["raith-app-installed.html","raith-maze-installed.html"]){
  const html=(await read(name)).toString();
  assert.ok(!/\batob\(|\bfetch\(|readwrite|createObjectStore|\.put\(/.test(html));
- const game=host(html);await game.ready;assert.equal(game.ui.start.disabled,false);assert.match(game.ui["gpu-state"].textContent,/READY/);await game.ui.start.onclick();
+ const game=host(html);await game.ready;assert.equal(game.ui.start.disabled,false);assert.match(game.ui["gpu-state"].textContent,/READY/);assert.equal(game.canvas.style.display,"none");await game.ui.start.onclick();assert.equal(game.canvas.style.display,"block");assert.equal(game.ui.start.textContent,"GPU RUNNING");
  assert.match(game.ui.status.textContent,/RAITH GPU: PASS/);
  const first=game.frame();assert.ok(first.some((v,i)=>i%4!==3&&v!==0));
  if(name.includes("maze")){
@@ -68,13 +68,14 @@ for(const name of ["raith-app-recovery.html","raith-crown-recovery.html"]){
  records.delete(key);
  const html=(await read(name)).toString();
  assert.ok(!/\batob\(|\bfetch\(/.test(html));
- const game=host(html);await game.ready;assert.equal(game.ui.start.disabled,true);
+ const game=host(html);await game.ready;assert.equal(game.ui.start.disabled,true);assert.equal(game.ui["repair-panel"].hidden,false);assert.equal(game.ui.repair.disabled,false);assert.equal(game.canvas.style.display,"none");
  const before=writes;
  game.ui.repair.files=[{arrayBuffer:async()=>new Uint8Array([0]).buffer}];await game.ui.repair.onchange();assert.equal(writes,before);
  game.ui.repair.files=[{arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)}];await game.ui.repair.onchange();assert.equal(writes,before+1);
- assert.equal(game.ui.start.disabled,false);await game.ui.start.onclick();assert.ok(game.frame());
+ assert.equal(game.ui.start.disabled,false);assert.equal(game.ui["repair-panel"].hidden,true);assert.equal(game.ui.repair.disabled,true);assert.equal(game.canvas.style.display,"none");await game.ui.start.onclick();assert.ok(game.frame());assert.equal(game.canvas.style.display,"block");assert.equal(game.ui.start.textContent,"GPU RUNNING");assert.equal(game.ui["repair-panel"].hidden,true);
  assert.equal(writes,before+1);
- console.log(name+": PASS: explicit local repair, automatic check, GPU launch");
+ const readyGame=host(html);await readyGame.ready;assert.equal(readyGame.ui["repair-panel"].hidden,true);assert.equal(readyGame.canvas.style.display,"none");assert.equal(readyGame.ui.start.textContent,"START RAITH");assert.equal(writes,before+1);
+ console.log(name+": PASS: explicit local repair, automatic check, hidden repair when ready, framebuffer only after launch");
 }
 // Loss of storage between preflight and START is detected again, not hidden by a cached instance.
 const lost=host(loader);await lost.ready;records.delete(key);await lost.ui.start.onclick();assert.equal(lost.ui.start.disabled,true);assert.match(lost.ui["gpu-state"].textContent,/NOT INSTALLED/);
