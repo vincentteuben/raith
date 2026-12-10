@@ -17,7 +17,7 @@ const sync=name.includes("-sync");
 const html=(await read(name)).toString();
 if(sync) {
     assert.ok(!/\b(?:async|await|DecompressionStream|crypto|fetch)\b/.test(html));
-    const match=html.match(/atob\((\[[\s\S]*?\])\.join\("")\)/);
+    const match=html.match(/atob\((\[[\s\S]*?\])\.join\(""\)\)/);
     assert.ok(match,"Embedded uncompressed payload");
     assert.deepEqual(Buffer.from(JSON.parse(match[1]).join(""),"base64"),bytes);
 }
