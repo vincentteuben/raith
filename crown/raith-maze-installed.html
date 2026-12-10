@@ -1,6 +1,12 @@
 <div style="max-width:800px;margin:auto;background:white;color:black">
 <canvas id="screen" width="800" height="480" tabindex="0" style="width:100%;height:auto;display:block;touch-action:none"></canvas>
-<button id="start" style="width:100%;padding:12px" disabled>START RAITH</button>
+<div style="background:#101510;color:#8cff8c;font:14px monospace;padding:12px">
+<b style="letter-spacing:2px">RAITH GPU</b> · ABI 1 · RGB565
+<div id="gpu-state" role="status" style="margin:8px 0;color:#eac96a">WAITING FOR SCRIPT</div>
+<button id="start" style="width:100%;padding:12px;font-weight:bold" disabled>START RAITH</button>
+<button id="recheck" style="width:100%;padding:10px;margin-top:6px" disabled hidden>RECHECK GPU</button>
+
+</div>
 <pre id="status" style="background:#101510;color:#8cff8c;padding:12px;white-space:pre-wrap">RAITH: waiting for script</pre>
 </div>
 <script>
@@ -10,9 +16,11 @@ const EXPECTED={schema:1,abi:1,kind:"crown",bytes:12786,fnv1a32:"4b98ee51",sha25
 const DB="RAITH_GPU", STORE="runtime", KEY="crown-abi1:"+EXPECTED.sha256;
 function openStorage(){
  return new Promise((ok,fail)=>{
-   const r=indexedDB.open(DB,1);
-   r.onupgradeneeded=()=>{r.transaction.abort()};
-   r.onsuccess=()=>ok(r.result);r.onerror=()=>fail(r.error||Error("Storage unavailable"));r.onblocked=()=>fail(Error("Storage blocked"));
+   const r=indexedDB.open(DB,1);let absent=false,blocked=false;
+   r.onupgradeneeded=()=>{absent=true;r.transaction.abort()};
+   r.onsuccess=()=>{if(blocked)r.result.close();else ok(r.result)};
+   r.onerror=()=>fail(absent?Error("GPU database not installed"):r.error||Error("Storage unavailable"));
+   r.onblocked=()=>{blocked=true;fail(Error("Storage blocked; close other GPU sessions and retry"))};
  });
 }
 async function verified(data){
@@ -35,20 +43,57 @@ async function readStorage(){
  const db=await openStorage();
  try{
    const record=await new Promise((ok,fail)=>{const tx=db.transaction(STORE,"readonly"),r=tx.objectStore(STORE).get(KEY);r.onsuccess=()=>ok(r.result);r.onerror=()=>fail(r.error);tx.onabort=()=>fail(tx.error||Error("Read aborted"))});
-   if(!record)throw Error("Runtime not installed: use RAITH installer");
+   if(!record)throw Error("GPU runtime not installed: expected Crown ABI 1 version missing");
    for(const k of Object.keys(EXPECTED))if(record.manifest?.[k]!==EXPECTED[k])throw Error("Stored manifest mismatch: "+k);
    return await verified(record.bytes);
  }finally{db.close()}
 }
 
-const c=document.getElementById("screen"),s=document.getElementById("status"),start=document.getElementById("start");
-let running=false;
-start.disabled=false;s.textContent="RAITH: ready; click START";
+const c=document.getElementById("screen"),s=document.getElementById("status"),start=document.getElementById("start"),retry=document.getElementById("recheck"),state=document.getElementById("gpu-state");
+let running=false,busy=false;
+function gpuState(label,color){state.textContent=label;state.style.color=color}
+function pending(label){
+ busy=true;start.disabled=true;retry.disabled=true;retry.hidden=true;
+ gpuState(label,"#eac96a");
+}
+function available(){
+ busy=false;start.disabled=false;retry.disabled=false;retry.hidden=true;
+ gpuState("GPU READY · VERIFIED","#8cff8c");
+}
+function unavailable(err){
+ busy=false;running=false;start.disabled=true;retry.disabled=false;retry.hidden=false;
+ const msg=String(err?.message||err);
+ const missing=/not installed|version missing/i.test(msg);
+ const corrupt=/integrity|manifest mismatch|SHA-256|ABI mismatch|Unexpected imports/i.test(msg);
+ gpuState(missing?"GPU NOT INSTALLED":corrupt?"GPU INTEGRITY FAILED":"GPU UNAVAILABLE","#ff7777");
+ s.textContent="RAITH GPU: FAIL | "+msg+"\nInstall/repair the original raith-crown.wasm, then RECHECK GPU.";
+}
+async function checkGPU(){
+ if(busy||running)return false;
+ pending("DETECTING GPU...");
+ s.textContent="Checking local RAITH runtime...";
+ try{
+   const t=performance.now(),v=await readStorage();
+   available();
+   s.textContent="RAITH GPU: PASS | IndexedDB | "+v.integrity+" PASS\n"+v.b.length+" bytes | 800 × 480 RGB565 | Check: "+Math.round(performance.now()-t)+" ms\nClick START RAITH.";
+   return true;
+ }catch(err){unavailable(err);return false}
+}
+retry.onclick=checkGPU;
+function appFailed(err){
+ running=false;available();
+ s.textContent="RAITH APP: FAIL\n"+String(err?.message||err);
+}
 start.onclick=async()=>{
-if(running)return;running=true;start.disabled=true;
-const boot=performance.now();s.textContent="RAITH: reading installed runtime";
-try{
-const {b,e,integrity}=await readStorage();
+ if(busy||running||start.disabled)return;
+ const boot=performance.now();pending("STARTING GPU...");
+ let v;try{v=await readStorage()}catch(err){unavailable(err);return}
+ busy=false;running=true;gpuState("GPU ACTIVE","#8cff8c");
+ try{launch(v,boot)}catch(err){appFailed(err)}
+};
+
+
+function launch({b,e,integrity},boot){
 const ready=performance.now();
 const w=e.llm_width(),h=e.llm_height();
 if(w!==800||h!==480||e.llm_version()!==1)throw Error("ABI mismatch");
@@ -156,10 +201,10 @@ function frame(now){
  s.textContent="RAITH GPU: PASS | IndexedDB | "+integrity+" PASS\nWASM: "+b.length+" bytes | imports 0 | 800 × 480 RGB565\nBoot: "+Math.round(first-boot)+" ms | WASM ready: "+Math.round(ready-boot)+" ms | FPS: "+(fps||"measuring")+(app.status?"\n"+app.status():"");}
 
  requestAnimationFrame(frame);
- }catch(err){s.textContent="RAITH APP: FAIL\n"+err.message;running=false;start.disabled=false}
+ }catch(err){appFailed(err)}
 }
 frame(last);
-}catch(err){s.textContent="RAITH BOOT: FAIL\n"+err.message;running=false;start.disabled=false}
-};
+}
+return checkGPU();
 })();
 </script>

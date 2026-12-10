@@ -1,0 +1,146 @@
+<div style="max-width:800px;margin:auto;background:white;color:black">
+<canvas id="screen" width="800" height="480" tabindex="0" style="width:100%;height:auto;display:block;touch-action:none"></canvas>
+<div style="background:#101510;color:#8cff8c;font:14px monospace;padding:12px">
+<b style="letter-spacing:2px">RAITH GPU</b> · ABI 1 · RGB565
+<div id="gpu-state" role="status" style="margin:8px 0;color:#eac96a">WAITING FOR SCRIPT</div>
+<button id="start" style="width:100%;padding:12px;font-weight:bold" disabled>START RAITH</button>
+<button id="recheck" style="width:100%;padding:10px;margin-top:6px" disabled hidden>RECHECK GPU</button>
+<label style="display:block;margin-top:8px">INSTALL / REPAIR GPU (original raith-crown.wasm)<input id="repair" type="file" style="display:block;width:100%;margin-top:5px" disabled></label>
+</div>
+<pre id="status" style="background:#101510;color:#8cff8c;padding:12px;white-space:pre-wrap">RAITH: waiting for installed runtime</pre>
+</div><script>
+(()=>{
+// Explicit user-installed runtime; no network or host-specific APIs.
+const EXPECTED={schema:1,abi:1,kind:"crown",bytes:12786,fnv1a32:"4b98ee51",sha256:"115b055a4426b2efdbe5aa2aa482cff91cf51f8f9615994f0349ebb95febe017"};
+const DB="RAITH_GPU", STORE="runtime", KEY="crown-abi1:"+EXPECTED.sha256;
+function openStorage(write=false){
+ return new Promise((ok,fail)=>{
+   const r=indexedDB.open(DB,1);let absent=false,blocked=false;
+   r.onupgradeneeded=()=>{if(!write){absent=true;r.transaction.abort();return;}if(!r.result.objectStoreNames.contains(STORE))r.result.createObjectStore(STORE)};
+   r.onsuccess=()=>{if(blocked)r.result.close();else ok(r.result)};
+   r.onerror=()=>fail(absent?Error("GPU database not installed"):r.error||Error("Storage unavailable"));
+   r.onblocked=()=>{blocked=true;fail(Error("Storage blocked; close other GPU sessions and retry"))};
+ });
+}
+async function verified(data){
+ const b=new Uint8Array(data);
+ let hash=2166136261;for(const x of b)hash=Math.imul(hash^x,16777619)>>>0;
+ if(b.length!==EXPECTED.bytes||hash.toString(16).padStart(8,"0")!==EXPECTED.fnv1a32)throw Error("Runtime integrity mismatch");
+ let integrity="FNV-1a";
+ if(globalThis.crypto?.subtle){
+   const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",b)),x=>x.toString(16).padStart(2,"0")).join("");
+   if(digest!==EXPECTED.sha256)throw Error("SHA-256 mismatch");
+   integrity="SHA-256 + FNV-1a";
+ }
+ const m=new WebAssembly.Module(b);
+ if(WebAssembly.Module.imports(m).length)throw Error("Unexpected imports");
+ const e=new WebAssembly.Instance(m,{}).exports;e.__wasm_call_ctors();
+ if(e.llm_version()!==1||e.llm_width()!==800||e.llm_height()!==480||typeof e.llm_crown!=="function"||typeof e.llm_rasta_line!=="function")throw Error("Crown ABI mismatch");
+ return {b,e,integrity};
+}
+async function readStorage(){
+ const db=await openStorage();
+ try{
+   const record=await new Promise((ok,fail)=>{const tx=db.transaction(STORE,"readonly"),r=tx.objectStore(STORE).get(KEY);r.onsuccess=()=>ok(r.result);r.onerror=()=>fail(r.error);tx.onabort=()=>fail(tx.error||Error("Read aborted"))});
+   if(!record)throw Error("GPU runtime not installed: expected Crown ABI 1 version missing");
+   for(const k of Object.keys(EXPECTED))if(record.manifest?.[k]!==EXPECTED[k])throw Error("Stored manifest mismatch: "+k);
+   return await verified(record.bytes);
+ }finally{db.close()}
+}
+async function writeStorage(b){
+ const db=await openStorage(true);
+ try{await new Promise((ok,fail)=>{const tx=db.transaction(STORE,"readwrite");tx.oncomplete=()=>ok();tx.onerror=tx.onabort=()=>fail(tx.error||Error("Write aborted"));tx.objectStore(STORE).put({manifest:EXPECTED,bytes:b},KEY)})}
+ finally{db.close()}
+}
+
+const c=document.getElementById("screen"),s=document.getElementById("status"),start=document.getElementById("start"),retry=document.getElementById("recheck"),state=document.getElementById("gpu-state");
+let running=false,busy=false;
+function gpuState(label,color){state.textContent=label;state.style.color=color}
+function pending(label){
+ busy=true;start.disabled=true;retry.disabled=true;retry.hidden=true;
+ gpuState(label,"#eac96a");
+}
+function available(){
+ busy=false;start.disabled=false;retry.disabled=false;retry.hidden=true;
+ gpuState("GPU READY · VERIFIED","#8cff8c");
+}
+function unavailable(err){
+ busy=false;running=false;start.disabled=true;retry.disabled=false;retry.hidden=false;
+ const msg=String(err?.message||err);
+ const missing=/not installed|version missing/i.test(msg);
+ const corrupt=/integrity|manifest mismatch|SHA-256|ABI mismatch|Unexpected imports/i.test(msg);
+ gpuState(missing?"GPU NOT INSTALLED":corrupt?"GPU INTEGRITY FAILED":"GPU UNAVAILABLE","#ff7777");
+ s.textContent="RAITH GPU: FAIL | "+msg+"\nInstall/repair the original raith-crown.wasm, then RECHECK GPU.";
+}
+async function checkGPU(){
+ if(busy||running)return false;
+ pending("DETECTING GPU...");
+ s.textContent="Checking local RAITH runtime...";
+ try{
+   const t=performance.now(),v=await readStorage();
+   available();
+   s.textContent="RAITH GPU: PASS | IndexedDB | "+v.integrity+" PASS\n"+v.b.length+" bytes | 800 × 480 RGB565 | Check: "+Math.round(performance.now()-t)+" ms\nClick START RAITH.";
+   return true;
+ }catch(err){unavailable(err);return false}
+}
+retry.onclick=checkGPU;
+function appFailed(err){
+ running=false;available();
+ s.textContent="RAITH APP: FAIL\n"+String(err?.message||err);
+}
+start.onclick=async()=>{
+ if(busy||running||start.disabled)return;
+ const boot=performance.now();pending("STARTING GPU...");
+ let v;try{v=await readStorage()}catch(err){unavailable(err);return}
+ busy=false;running=true;gpuState("GPU ACTIVE","#8cff8c");
+ try{launch(v,boot)}catch(err){appFailed(err)}
+};
+
+const repair=document.getElementById("repair");
+repair.disabled=false;
+repair.onchange=async()=>{
+ const file=repair.files[0];repair.value="";if(!file||busy||running)return;
+ pending("VERIFYING GPU FILE...");repair.disabled=true;
+ try{
+   const v=await verified(new Uint8Array(await file.arrayBuffer()));
+   gpuState("INSTALLING GPU...","#eac96a");await writeStorage(v.b);
+   busy=false;await checkGPU();
+ }catch(err){unavailable(err)}
+ finally{repair.disabled=false}
+};
+
+function launch({b,e,integrity},boot){
+const w=e.llm_width(),h=e.llm_height(),ctx=c.getContext("2d",{alpha:false}),img=ctx.createImageData(w,h);
+if(w!==800||h!==480||e.llm_version()!==1)throw Error("ABI mismatch");
+c.width=w;c.height=h;
+let keys=0,x=0,y=0,t=0,last=performance.now();
+const ready=last;let firstFrame=null,firstRaf=null;
+const km={ArrowLeft:1,ArrowRight:2,ArrowUp:4,ArrowDown:8};
+c.onkeydown=ev=>{if(km[ev.key]){ev.preventDefault();keys|=km[ev.key];e.llm_keys(keys)}};
+c.onkeyup=ev=>{keys&=~(km[ev.key]||0);e.llm_keys(keys)};
+c.onblur=()=>{keys=0;e.llm_reset_input()};
+function pointer(ev,d){const r=c.getBoundingClientRect();e.llm_pointer(ev.pointerId,Math.round((ev.clientX-r.left)*w/r.width),Math.round((ev.clientY-r.top)*h/r.height),d)}
+c.onpointerdown=ev=>{c.focus();c.setPointerCapture(ev.pointerId);pointer(ev,1)};
+c.onpointermove=ev=>{if(c.hasPointerCapture(ev.pointerId))pointer(ev,1)};
+c.onpointerup=c.onpointercancel=c.onlostpointercapture=ev=>pointer(ev,0);
+function clamp(v,n){return Math.max(-n,Math.min(n,v))}
+function frame(now){
+try{
+const dt=Math.min(.1,(now-last)/1000);last=now;t+=dt;
+const k=e.llm_key_state();
+x=clamp(x+((k&2?1:0)-(k&1?1:0))*60*dt,120);y=clamp(y+((k&8?1:0)-(k&4?1:0))*60*dt,70);
+if(e.llm_contact_count()){x=clamp(e.llm_contact(0,1)-400,120);y=clamp(e.llm_contact(0,2)-240,70)}
+if(e.llm_crown(x+24*Math.sin(t*.7),y+12*Math.sin(t*.5)))throw Error("KEHMRA drawing failed");
+const pixels=new Uint8Array(e.memory.buffer,e.llm_pixels(),w*h*2);
+for(let i=0;i<w*h;i++){const p=pixels[2*i]*256+pixels[2*i+1];img.data[4*i]=((p>>11)&31)*255/31;img.data[4*i+1]=((p>>5)&63)*255/63;img.data[4*i+2]=(p&31)*255/31;img.data[4*i+3]=255}
+ctx.putImageData(img,0,0);
+if(firstFrame===null)firstFrame=performance.now();else if(firstRaf===null)firstRaf=now;
+s.textContent="RAITH + RASTA + KEHMRA: PASS\nWASM: "+b.length+" bytes | "+integrity+" PASS | IndexedDB | imports 0\n800 × 480 RGB565 | Touch / arrow keys"+ "\nBoot to first frame: "+Math.round(firstFrame-boot)+" ms | WASM ready: "+Math.round(ready-boot)+" ms"+ "\nFirst animation callback: "+(firstRaf===null?"pending":Math.round(firstRaf-firstFrame)+" ms");
+requestAnimationFrame(frame);
+}catch(err){appFailed(err)}
+}
+frame(performance.now());
+}
+return checkGPU();
+})();
+</script>
