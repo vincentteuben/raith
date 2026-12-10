@@ -84,3 +84,29 @@ for(const name of ["raith-app-recovery.html","raith-crown-recovery.html","raith-
 }
 // Loss of storage between preflight and START is detected again, not hidden by a cached instance.
 const lost=host(loader);await lost.ready;records.delete(key);await lost.ui.start.onclick();assert.equal(lost.ui.start.disabled,true);assert.match(lost.ui["gpu-state"].textContent,/NOT INSTALLED/);
+
+// Mobile: no file input, explicit one-click install, read-only preflight and real framebuffer.
+for(const name of ["raith-crown-mobile.html","raith-app-mobile.html"]){
+ records.delete(key);
+ const html=(await read(name)).toString();
+ assert.ok(!/<input|\bfetch\(/.test(html));
+ assert.ok(!html.includes("__PACKED64__"));
+ const before=writes;
+ const game=host(html);await game.ready;
+ assert.equal(writes,before);
+ assert.equal(game.ui.start.disabled,true);
+ assert.equal(game.ui.repair.disabled,false);
+ await game.ui.repair.onclick();
+ assert.equal(writes,before+1);
+ assert.deepEqual(Buffer.from(records.get(key).bytes),bytes);
+ assert.equal(game.ui.start.disabled,false);
+ assert.equal(game.ui["repair-panel"].hidden,true);
+ await game.ui.start.onclick();
+ assert.ok(game.frame());
+ assert.equal(game.ui.start.textContent,"GPU RUNNING");
+ const second=host(html);await second.ready;
+ assert.equal(second.ui.start.disabled,false);
+ assert.equal(second.ui.repair.disabled,true);
+ assert.equal(writes,before+1);
+ console.log(name+": PASS: explicit embedded install, no picker, verified runtime, real frame, reuse");
+}

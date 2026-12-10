@@ -105,3 +105,15 @@ recovery=installed_template("app-installed.html",True)
 start=recovery.index("// BEGIN APPLICATION")
 end=recovery.index("// END APPLICATION",start)+len("// END APPLICATION")
 (out/"raith-hello-recovery.html").write_text(recovery[:start]+hello+recovery[end:])
+
+# Mobile recovery: explicit one-click install, no file input or network.
+mobile_ui=pathlib.Path("llm/crown-micro/mobile-ui.html").read_text()
+mobile_js=pathlib.Path("llm/crown-micro/mobile-ui.js").read_text().replace("__PACKED64__",packed64)
+def mobile_template(name):
+    return (pathlib.Path("llm/crown-micro/"+name).read_text()
+        .replace("__STORAGE_JS__",storage)
+        .replace("__BOOT_UI_JS__",boot_ui.replace("Select the original raith-crown.wasm below.","Tap INSTALL GPU below."))
+        .replace("__RECOVERY_UI__",mobile_ui)
+        .replace("__RECOVERY_JS__",mobile_js))
+(out/"raith-crown-mobile.html").write_text(mobile_template("installed.html"))
+(out/"raith-app-mobile.html").write_text(mobile_template("app-installed.html"))
