@@ -26,3 +26,9 @@ fragment=fragment.replace("__GZIP_CHUNKS__",json.dumps(chunks,indent=2)).replace
 (out/"raith-crown-inline.html").write_text(fragment)
 (out/"raith-crown-auto.html").write_text('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RAITH Crown Micro Auto</title>\n'+fragment)
 print("Compressed crown:",len(b),"->",len(packed),"bytes;",len(packed64),"Base64 characters")
+
+# Uncompressed synchronous transport: identical WASM and frame/input code.
+sync_template=pathlib.Path("llm/crown-micro/sync.html").read_text()
+sync_chunks=[encoded[i:i+80] for i in range(0,len(encoded),80)]
+sync=sync_template.replace("__BASE64_CHUNKS__",json.dumps(sync_chunks,indent=2)).replace("__BYTES__",str(len(b))).replace("__FNV__",f"0x{h:08x}")
+(out/"raith-crown-sync.html").write_text(sync)

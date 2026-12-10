@@ -27,6 +27,7 @@ jobs:
             .pio/build/LLM/crown-micro/raith-crown.gz.b64
             .pio/build/LLM/crown-micro/raith-crown-inline.html
             .pio/build/LLM/crown-micro/raith-crown-auto.html
+            .pio/build/LLM/crown-micro/raith-crown-sync.html
             .pio/build/LLM/crown-micro/manifest.json
           include-hidden-files: true
       - name: Publish tested micro crown
@@ -35,7 +36,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view llm-crown-micro >/dev/null 2>&1 || gh release create llm-crown-micro --target "$GITHUB_SHA" --title "RAITH freestanding KEHMRA crown" --prerelease --notes "Tested zero-import crown runtime."
-          gh release upload llm-crown-micro .pio/build/LLM/crown-micro/raith-crown.wasm .pio/build/LLM/crown-micro/raith-crown.b64 .pio/build/LLM/crown-micro/raith-crown.html .pio/build/LLM/crown-micro/manifest.json .pio/build/LLM/crown-micro/raith-crown.gz.b64 .pio/build/LLM/crown-micro/raith-crown-inline.html .pio/build/LLM/crown-micro/raith-crown-auto.html --clobber
+          gh release upload llm-crown-micro .pio/build/LLM/crown-micro/raith-crown.wasm .pio/build/LLM/crown-micro/raith-crown.b64 .pio/build/LLM/crown-micro/raith-crown.html .pio/build/LLM/crown-micro/manifest.json .pio/build/LLM/crown-micro/raith-crown.gz.b64 .pio/build/LLM/crown-micro/raith-crown-inline.html .pio/build/LLM/crown-micro/raith-crown-auto.html .pio/build/LLM/crown-micro/raith-crown-sync.html --clobber
           gh release edit llm-crown-micro --notes "Built from $GITHUB_SHA. Original SVG compiled to KEHMRA commands. No Emscripten or runtime imports."
 
       - name: Build and verify generic Micro application

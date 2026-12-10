@@ -28,3 +28,14 @@ The HTML canvas only converts and presents the RAITH framebuffer.
 ## Automatic inline boot
 
 The build also emits `raith-crown.gz.b64`, `raith-crown-inline.html`, and `raith-crown-auto.html`. Gzip is lossless; it does not change the renderer or WASM. The fragment boots automatically using the browser's native `DecompressionStream('gzip')`, validates the recovered WASM and then runs the same animation and input code. No network or file selection. The manifest includes compressed size and SHA-256. `inline-test.mjs` verifies exact decompression and executes the generated script against a minimal canvas host in Node, checking the actual framebuffer and touch. Actual chat-client support must be verified separately.
+
+## Synchronous inline boot (Crown Sync)
+
+`raith-crown-sync.html` embeds the same uncompressed WASM as Base64.
+No gzip, async/await, WebCrypto or fetch. It validates byte count and FNV-1a,
+instantiates WASM synchronously, checks the ABI and draws the first frame
+before scheduling animation. The static status is "RAITH Sync: waiting for script";
+if it remains visible, script startup has not been confirmed by the host.
+CI checks exact payload equality, synchronous first frame, touch and keyboard
+in a minimal Node canvas host. SHA-256 remains in the build manifest; the
+sync runtime checks FNV-1a, not SHA-256. Chat-client execution is separate.
