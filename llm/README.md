@@ -1,5 +1,7 @@
 # RAITH LLM target
 
+For a context-free LLM or serverless interactive chat, start at [../llms.txt](../llms.txt). Prefer Micro for new apps and Crown Micro for the original crown. The API below describes the older full optional graphics host; its SVG and text calls are not available in Micro.
+
 RAITH is the virtual graphics card; the host runs application code and presents its RGB565 framebuffer.
 The application is a JavaScript ES module, not a WASM compiler input. The core is RAITH itself compiled
 to WebAssembly, with no external runtime dependencies.

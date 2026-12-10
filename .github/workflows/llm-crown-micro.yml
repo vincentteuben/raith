@@ -5,6 +5,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: crown-micro-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   crown:
     runs-on: ubuntu-24.04
@@ -34,3 +37,9 @@ jobs:
           gh release view llm-crown-micro >/dev/null 2>&1 || gh release create llm-crown-micro --target "$GITHUB_SHA" --title "RAITH freestanding KEHMRA crown" --prerelease --notes "Tested zero-import crown runtime."
           gh release upload llm-crown-micro .pio/build/LLM/crown-micro/raith-crown.wasm .pio/build/LLM/crown-micro/raith-crown.b64 .pio/build/LLM/crown-micro/raith-crown.html .pio/build/LLM/crown-micro/manifest.json .pio/build/LLM/crown-micro/raith-crown.gz.b64 .pio/build/LLM/crown-micro/raith-crown-inline.html .pio/build/LLM/crown-micro/raith-crown-auto.html --clobber
           gh release edit llm-crown-micro --notes "Built from $GITHUB_SHA. Original SVG compiled to KEHMRA commands. No Emscripten or runtime imports."
+
+      - name: Build and verify generic Micro application
+        run: sh llm/build.sh --micro && node llm/micro/test.mjs
+      - name: Publish GitHub-readable distribution
+        if: github.ref == 'refs/heads/main'
+        run: bash llm/publish-dist.sh

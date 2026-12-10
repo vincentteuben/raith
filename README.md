@@ -52,11 +52,6 @@ integration added after v1.0.2 require validation on the respective targets.
 
 ## LLM virtual display
 
-The `LLM` target exposes a stable WASM framebuffer ABI and JavaScript application runtime with keyboard and touch.
-Run `sh llm/build.sh`, then serve `.pio/build/LLM` locally. See [LLM programming guide](llm/README.md),
-[llms.txt](llms.txt) and [AGENTS.md](AGENTS.md). Optional RASTA/KEHMRA graphics build: `sh llm/build.sh --graphics`.
-The [experimental MCP adapter](llm/mcp/README.md) accepts generated maze layouts; it is not deployed or verified in ChatGPT.
+**Start with [llms.txt](llms.txt).** RAITH Micro is a genuine freestanding WASM graphics card for generated apps; Crown Micro adds the original KEHMRA crown. Both can run without a server or Emscripten. Build using `sh llm/build.sh --micro` or `sh llm/build.sh --crown-micro`.
 
-### Serverless LLM preview (preferred)
-
-Download [raith-llm.html](https://github.com/vincentteuben/raith/releases/download/llm-preview/raith-llm.html) after the successful main-branch workflow and open it directly in a browser. All graphics WASM and the crown are embedded. See [serverless guide](llm/standalone/README.md). ChatGPT preview support must be tested separately.
+The tested distribution is published as ordinary text files on [llm-dist](https://github.com/vincentteuben/raith/tree/llm-dist) by CI. The original crown has been observed running automatically within ChatGPT on iPad; host startup and fresh-context reproducibility are not guaranteed. See [LLM programming guide](llm/README.md). The optional full SVG build and MCP adapter remain available.

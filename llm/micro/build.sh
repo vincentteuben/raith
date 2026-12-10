@@ -24,3 +24,6 @@ b = (p / "raith.wasm").read_bytes()
 (p / "manifest.json").write_text(json.dumps({"abi": 1, "width": 800, "height": 480, "format": "RGB565", "bytes": len(b), "sha256": hashlib.sha256(b).hexdigest()}, indent=2) + "\n")
 print("RAITH Micro:", len(b), "bytes")
 PY
+
+python3 llm/micro/bundle.py "$out"
+node llm/micro/app-test.mjs

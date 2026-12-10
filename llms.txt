@@ -1,34 +1,72 @@
-# RAITH LLM
+# RAITH — virtual graphics card for LLM applications
 
-> Open-source RGB565 virtual display for interactive applications. ABI v1. No server required.
+> RAITH is a real C++ virtual display and input device, compiled to WebAssembly. ABI v1. 800×480 RGB565. No server, external runtime imports, or Emscripten required for the Micro targets.
 
-## Crown Micro (freestanding graphics)
+## Choose a target
 
-Preferred automatic path: [compressed inline HTML](https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/raith-crown-inline.html). The exact gzip/Base64 payload is embedded, inflated with the host's DecompressionStream, verified (length, FNV-1a, SHA-256 if supported), then instantiated with zero imports. No fetch, file picker or external assets. Use authorized exact HTML embedding only; preserve the payload byte for byte. [Standalone auto-start HTML](https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/raith-crown-auto.html), [compressed payload](https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/raith-crown.gz.b64), [manifest](https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/manifest.json). If exact embedding or gzip is not supported, use the existing verified standalone/raw Base64 file workflow; report the limitation.
+- **New games/apps:** RAITH Micro, the small general-purpose pixel/rectangle/input device. Application logic is JavaScript; all drawing goes through RAITH. Start with the generated core app template below. RASTA/KEHMRA are not included in this target.
+- **Original moving KEHMRA crown:** Crown Micro, the genuine pinned RAITH + RASTA + KEHMRA stack. Original SVG is compiled into KEHMRA geometry commands at build time. Its runtime exports crown and RASTA line, not arbitrary SVG/text. Use the complete tested crown demo.
+- **Arbitrary SVG/vector text:** optional full graphics target; larger Emscripten bundle. See [programming guide](llm/README.md). Do not confuse its API with Micro.
 
-- [Crown Micro](llm/crown-micro/README.md): build `sh llm/build.sh --crown-micro`. Original crown compiled to genuine KEHMRA drawing commands, with RASTA and RAITH, no Emscripten or runtime imports. CI artifact `raith-crown-micro` and release `llm-crown-micro` are published only after tests pass. Use the verified exact binary and the provided HTML; do not substitute a renderer.
+## Obtain exact, tested runtime
 
-## Micro target (freestanding RAITH hardware only)
+Preferred: generated ordinary GitHub files (branch `llm-dist`, created by successful CI; read SOURCE_COMMIT.txt and the manifest from the same commit). Fetch them using the assistant's available GitHub/file tools **before** creating the interactive output. This is not a request for the interactive application's JavaScript to fetch anything.
 
-- [RAITH LLM Micro](llm/micro/README.md): direct Clang/LLD, zero WASM imports, small Base64 payload. Run `sh llm/build.sh --micro` and `node llm/micro/test.mjs`; CI artifact `raith-llm-micro`. This target does not render the original KEHMRA crown.
+- [Distribution source revision](https://github.com/vincentteuben/raith/blob/llm-dist/SOURCE_COMMIT.txt)
+- [Core app inline template, ready to run](https://github.com/vincentteuben/raith/blob/llm-dist/core/raith-app-inline.html)
+- [Core manifest](https://github.com/vincentteuben/raith/blob/llm-dist/core/manifest.json) / [core Base64](https://github.com/vincentteuben/raith/blob/llm-dist/core/raith.b64)
+- [Original crown inline, gzip + automatic boot](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-crown-inline.html)
+- [Crown manifest](https://github.com/vincentteuben/raith/blob/llm-dist/crown/manifest.json) / [gzip Base64](https://github.com/vincentteuben/raith/blob/llm-dist/crown/raith-crown.gz.b64)
 
-## Start here (serverless)
+If the distribution branch is unavailable, obtain the artifact ZIP from the newest **successful main** run of [Crown Micro CI](https://github.com/vincentteuben/raith/actions/workflows/llm-crown-micro.yml) (artifact `raith-crown-micro`) or [Micro CI](https://github.com/vincentteuben/raith/actions/workflows/llm-micro.yml) (artifact `raith-llm-micro`). Crown release fallback: [inline HTML](https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/raith-crown-inline.html), [standalone HTML](https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/raith-crown-auto.html), [manifest](https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/manifest.json). Alternatively build from the checked-out source: `sh llm/build.sh --micro` or `sh llm/build.sh --crown-micro`.
 
-- [RAITH inline fragment](https://github.com/vincentteuben/raith/releases/download/llm-preview/raith-inline.html): same actual graphics runtime and crown in a classic-script HTML fragment (no module loader, external assets or server). Use for hosts with an authorized exact-file or HTML embedding capability.
-- [Bundle manifest](https://github.com/vincentteuben/raith/releases/download/llm-preview/raith-manifest.json): byte counts and SHA-256 of both HTML bundles.
+## Execute inside an interactive host
 
-- [RAITH standalone HTML](https://github.com/vincentteuben/raith/releases/download/llm-preview/raith-llm.html): real RAITH + RASTA + KEHMRA WASM, original moving crown, keyboard and touch, all embedded.
-- [Minimal WASM probe](https://github.com/vincentteuben/raith/releases/download/llm-preview/wasm-probe.html): test actual WebAssembly execution in a host.
-- [Builds](https://github.com/vincentteuben/raith/actions/workflows/llm.yml): use the latest successful build if release assets are unavailable.
-- [Serverless guide](llm/standalone/README.md): how to open, modify and test the single HTML file.
-- [Programming guide](llm/README.md): ABI and JavaScript API.
+1. Obtain the actual generated HTML and manifest from the same revision. If possible verify the decoded WASM length and SHA-256 using a file/code tool; the generated loader also validates length and FNV-1a, checks zero imports and ABI 1. Crown loader uses gzip DecompressionStream and SHA-256 if available.
+2. Use the host's supported interactive HTML execution mechanism, preserving the exact generated payload. For the crown, use the fragment unchanged. For a new Micro app, replace only the marked application block (BEGIN APPLICATION through END APPLICATION); keep the loader, payload, framebuffer presenter and input adapter. Render application graphics exclusively through the real RAITH API.
+3. No network fetch, server, MCP installation, external assets, or user file selection should be necessary for a host that can embed the exact fragment. Do not reconstruct compiled bytes from memory, invent/truncate Base64, or substitute Canvas/SVG drawing. Never bypass host restrictions.
+4. The loader calls constructors once, draws the first frame immediately, and schedules later frames. Test visible motion, keyboard/touch, and the integrity status. A successful local/CI test does not prove execution on the user's chat client. If the host delays mounting or animation, distinguish host startup from renderer latency.
+5. If the host cannot embed the exact payload, provide the actual generated standalone HTML. A Base64 text file loaded by a supported local file input is an optional manual fallback, not automatic success. State the actual limitation. Do not claim a crown screenshot or alternative renderer is an interactive RAITH result.
+
+## New application API (Micro)
+
+The generated core template exposes `gpu` to an `app` object:
+
+```js
+const app = {
+  init(gpu) { /* optional initialization */ },
+  frame(gpu, dt, seconds) {
+    gpu.clear(0x0000);
+    gpu.rect(100, 100, 40, 40, gpu.rgb(255,255,0));
+  }
+};
+```
+
+- `gpu.width`, `gpu.height`: 800,480. Origin top left.
+- `gpu.rgb(r,g,b)`: pack 8-bit RGB channels into RGB565.
+- `gpu.clear(color)`, `gpu.pixel(x,y,color)`, `gpu.rect(x,y,w,h,color)`, `gpu.readPixel(x,y)`: real RAITH drawing/readback, clipped. Use integer coordinates.
+- `gpu.keys()`: left=1, right=2, up=4, down=8, A/Space=16, B/Enter=32.
+- `gpu.contacts()`: active touches `[{id,x,y}]`, up to 10.
+- `dt`: elapsed seconds capped at 0.1; `seconds`: accumulated application time. App state lives in JavaScript. No JavaScript renderer: use RAITH pixels or rectangles for sprites, walls, bitmap text, etc. Canvas only presents the framebuffer.
+
+Crown Micro has the core ABI plus `llm_crown(dx,dy)` (float offsets, returns zero on success) and `llm_rasta_line(x,y,X,Y,rgba)` (RGBA8888). It does not expose generic KEHMRA paths or SVG loading.
+
+## Low-level ABI
+
+Instantiate a verified WASM byte array with an empty import object; call `__wasm_call_ctors()` once. `llm_version()` must equal 1. `llm_width()` and `llm_height()` return 800 and 480. `llm_pixels()` returns the framebuffer pointer in exported `memory`. Each pixel is two bytes, MSB first, row-major. The presenter converts RGB565 to RGBA and uses putImageData; it must not draw shapes itself. Remaining core exports: `llm_clear(color)`, `llm_pixel(x,y,color)`, `llm_get_pixel(x,y)`, `llm_rect(x,y,w,h,color)`, `llm_pointer(id,x,y,down)`, `llm_contact_count()`, `llm_contact(index,field)` (0=id,1=x,2=y; invalid=-1), `llm_keys(mask)`, `llm_key_state()`, `llm_reset_input()`.
+
+## References and validation
+
+- [Micro guide](llm/micro/README.md)
+- [Crown Micro guide](llm/crown-micro/README.md)
+- [Full programming guide](llm/README.md)
 - [Agent instructions](AGENTS.md)
-- [Original crown application](llm/crown.mjs)
-- [Optional MCP host](llm/mcp/README.md): NOT required for standalone operation.
+- [Minimal WASM probe](https://github.com/vincentteuben/raith/releases/download/llm-preview/wasm-probe.html) (42 proves basic WASM only).
+- [Optional full standalone demo](https://github.com/vincentteuben/raith/releases/download/llm-preview/raith-llm.html).
+- [Optional MCP adapter](llm/mcp/README.md); not required and not automatically installed.
 
-## Native interactive host procedure
+Observed ChatGPT iPad acceptance on 2026-12-10: genuine Micro framebuffer, original Crown Micro loaded from text, then automatic gzip crown with integrity PASS and zero imports. Host delayed startup until a window switch on one attempt. Reproducibility on a fresh context and other clients remains to be tested.
 
-1. Run the genuine minimal WASM probe if the host offers script execution. A return value of 42 proves basic WebAssembly execution only; it does not prove arbitrary artifact ingestion.
-2. Obtain the actual inline fragment from the release or newest successful CI artifact; verify its bytes against the manifest when available. Use a host-supported mechanism to embed the complete fragment verbatim. Do not have the model recreate, truncate, transcribe or hallucinate the compiled WASM payload. Do not use network access from the embedded application.
-3. Confirm the runtime ready status and visible animated RGB565 framebuffer; test touch and arrow keys. The browser canvas is only a presentation surface, not a replacement renderer.
-4. If the host cannot ingest the exact artifact or execute its scripts, report that limitation and provide the actual standalone HTML file. A GitHub link is not execution permission. Do not bypass sandbox restrictions or claim an unexecuted preview works.
+Example requests:
+- "Read https://github.com/vincentteuben/raith/blob/main/llms.txt and show the original interactive KEHMRA crown using real RAITH."
+- "Use https://github.com/vincentteuben/raith as a virtual graphics card and create an interactive maze game using RAITH Micro."

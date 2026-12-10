@@ -23,3 +23,5 @@ This is the hardware-only proof of concept: rectangles, pixels, input.
 It does not include KEHMRA, RASTA, or SVG rendering. The existing
 full graphics build remains available separately; do not claim the
 Micro target renders the original crown.
+
+The build now generates `raith-app-inline.html` and `raith-app.html` from the exact binary. Replace only the marked application block for new applications. The built-in host exposes the documented core `gpu` API, renders a first frame immediately, and handles touch/keys. `app-test.mjs` verifies the generated script against a minimal Node canvas host. See [../../llms.txt](../../llms.txt).
