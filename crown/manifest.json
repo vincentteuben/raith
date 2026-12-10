@@ -11,5 +11,12 @@
   "gzip_base64_chars": 8800,
   "gzip_sha256": "0555b270ff65418ce4adf2f524d2f902ddfbb7c2a8987b5669cbcc7e54836d8b",
   "static_js_bytes": 37048,
-  "static_html_bytes": 40242
+  "static_html_bytes": 40242,
+  "installation": {
+    "schema": 1,
+    "database": "RAITH_GPU",
+    "version": 1,
+    "store": "runtime",
+    "key": "crown-abi1:115b055a4426b2efdbe5aa2aa482cff91cf51f8f9615994f0349ebb95febe017"
+  }
 }
