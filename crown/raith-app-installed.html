@@ -1,0 +1,113 @@
+<div style="max-width:800px;margin:auto;background:white;color:black">
+<canvas id="screen" width="800" height="480" tabindex="0" style="width:100%;height:auto;display:block;touch-action:none"></canvas>
+<button id="start" style="width:100%;padding:12px" disabled>START RAITH</button>
+<pre id="status" style="background:#101510;color:#8cff8c;padding:12px;white-space:pre-wrap">RAITH: waiting for script</pre>
+</div>
+<script>
+(()=>{
+// Explicit user-installed runtime; no network or host-specific APIs.
+const EXPECTED={schema:1,abi:1,kind:"crown",bytes:12786,fnv1a32:"4b98ee51",sha256:"115b055a4426b2efdbe5aa2aa482cff91cf51f8f9615994f0349ebb95febe017"};
+const DB="RAITH_GPU", STORE="runtime", KEY="crown-abi1:"+EXPECTED.sha256;
+function openStorage(){
+ return new Promise((ok,fail)=>{
+   const r=indexedDB.open(DB,1);
+   r.onupgradeneeded=()=>{r.transaction.abort()};
+   r.onsuccess=()=>ok(r.result);r.onerror=()=>fail(r.error||Error("Storage unavailable"));r.onblocked=()=>fail(Error("Storage blocked"));
+ });
+}
+async function verified(data){
+ const b=new Uint8Array(data);
+ let hash=2166136261;for(const x of b)hash=Math.imul(hash^x,16777619)>>>0;
+ if(b.length!==EXPECTED.bytes||hash.toString(16).padStart(8,"0")!==EXPECTED.fnv1a32)throw Error("Runtime integrity mismatch");
+ let integrity="FNV-1a";
+ if(globalThis.crypto?.subtle){
+   const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",b)),x=>x.toString(16).padStart(2,"0")).join("");
+   if(digest!==EXPECTED.sha256)throw Error("SHA-256 mismatch");
+   integrity="SHA-256 + FNV-1a";
+ }
+ const m=new WebAssembly.Module(b);
+ if(WebAssembly.Module.imports(m).length)throw Error("Unexpected imports");
+ const e=new WebAssembly.Instance(m,{}).exports;e.__wasm_call_ctors();
+ if(e.llm_version()!==1||e.llm_width()!==800||e.llm_height()!==480||typeof e.llm_crown!=="function"||typeof e.llm_rasta_line!=="function")throw Error("Crown ABI mismatch");
+ return {b,e,integrity};
+}
+async function readStorage(){
+ const db=await openStorage();
+ try{
+   const record=await new Promise((ok,fail)=>{const tx=db.transaction(STORE,"readonly"),r=tx.objectStore(STORE).get(KEY);r.onsuccess=()=>ok(r.result);r.onerror=()=>fail(r.error);tx.onabort=()=>fail(tx.error||Error("Read aborted"))});
+   if(!record)throw Error("Runtime not installed: use RAITH installer");
+   for(const k of Object.keys(EXPECTED))if(record.manifest?.[k]!==EXPECTED[k])throw Error("Stored manifest mismatch: "+k);
+   return await verified(record.bytes);
+ }finally{db.close()}
+}
+
+const c=document.getElementById("screen"),s=document.getElementById("status"),start=document.getElementById("start");
+let running=false;
+start.disabled=false;s.textContent="RAITH: ready; click START";
+start.onclick=async()=>{
+if(running)return;running=true;start.disabled=true;
+const boot=performance.now();s.textContent="RAITH: reading installed runtime";
+try{
+const {b,e,integrity}=await readStorage();
+const ready=performance.now();
+const w=e.llm_width(),h=e.llm_height();
+if(w!==800||h!==480||e.llm_version()!==1)throw Error("ABI mismatch");
+c.width=w;c.height=h;
+const ctx=c.getContext("2d",{alpha:false}),img=ctx.createImageData(w,h);
+let mask=0;
+const keyMap={ArrowLeft:1,ArrowRight:2,ArrowUp:4,ArrowDown:8,Space:16,Enter:32};
+function key(ev,down){const k=keyMap[ev.code||ev.key];if(!k)return;ev.preventDefault();mask=down?mask|k:mask&~k;e.llm_keys(mask)}
+c.onkeydown=ev=>key(ev,true);c.onkeyup=ev=>key(ev,false);
+c.onblur=()=>{mask=0;e.llm_reset_input()};
+function pointer(ev,down){const r=c.getBoundingClientRect();if(r.width&&r.height)e.llm_pointer(ev.pointerId,Math.floor((ev.clientX-r.left)*w/r.width),Math.floor((ev.clientY-r.top)*h/r.height),down)}
+c.onpointerdown=ev=>{c.focus();c.setPointerCapture(ev.pointerId);pointer(ev,1)};
+c.onpointermove=ev=>{if(c.hasPointerCapture(ev.pointerId))pointer(ev,1)};
+c.onpointerup=c.onpointercancel=c.onlostpointercapture=ev=>pointer(ev,0);
+const gpu=Object.freeze({
+ width:w,height:h,
+ rgb:(r,g,b)=>((r&248)<<8)|((g&252)<<3)|(b>>3),
+ clear:color=>e.llm_clear(color),
+ pixel:(x,y,color)=>e.llm_pixel(x,y,color),
+ readPixel:(x,y)=>e.llm_get_pixel(x,y),
+ rect:(x,y,w,h,color)=>e.llm_rect(x,y,w,h,color),
+ line:(x,y,X,Y,rgba)=>e.llm_rasta_line(x,y,X,Y,rgba>>>0),
+ keys:()=>e.llm_key_state(),
+ contacts:()=>Array.from({length:e.llm_contact_count()},(_,i)=>({id:e.llm_contact(i,0),x:e.llm_contact(i,1),y:e.llm_contact(i,2)}))
+});
+// BEGIN APPLICATION: replace only this block for a new app.
+let x=400,y=240;
+const app={
+ frame(g,dt,seconds){
+  const k=g.keys(),p=g.contacts()[0];
+  x+=((k&2?1:0)-(k&1?1:0))*150*dt;
+  y+=((k&8?1:0)-(k&4?1:0))*150*dt;
+  if(p){x=p.x;y=p.y}
+  x=Math.max(60,Math.min(740,x));y=Math.max(60,Math.min(420,y));
+  g.clear(0xffff);
+  g.rect(Math.round(x-45+20*Math.sin(seconds)),Math.round(y-45),90,90,0x001f);
+ }
+};
+// END APPLICATION
+function present(){
+ const p=new Uint8Array(e.memory.buffer,e.llm_pixels(),w*h*2),o=img.data;
+ for(let i=0;i<w*h;i++){const v=p[2*i]*256+p[2*i+1];o[4*i]=((v>>11)&31)*255/31;o[4*i+1]=((v>>5)&63)*255/63;o[4*i+2]=(v&31)*255/31;o[4*i+3]=255}
+ ctx.putImageData(img,0,0);
+}
+let last=performance.now(),seconds=0,first=null,count=0,stamp=last,fps=0;
+app.init?.(gpu);
+function frame(now){
+ try{
+ const dt=Math.max(0,Math.min(.1,(now-last)/1000));last=now;seconds+=dt;
+ app.frame(gpu,dt,seconds);present();
+ count++;
+ if(first===null||now-stamp>=1000){if(first===null)first=performance.now();else{fps=Math.round(count*1000/(now-stamp));count=0;stamp=now;}
+ s.textContent="RAITH GPU: PASS | IndexedDB | "+integrity+" PASS\nWASM: "+b.length+" bytes | imports 0 | 800 × 480 RGB565\nBoot: "+Math.round(first-boot)+" ms | WASM ready: "+Math.round(ready-boot)+" ms | FPS: "+(fps||"measuring")+(app.status?"\n"+app.status():"");}
+
+ requestAnimationFrame(frame);
+ }catch(err){s.textContent="RAITH APP: FAIL\n"+err.message;running=false;start.disabled=false}
+}
+frame(last);
+}catch(err){s.textContent="RAITH BOOT: FAIL\n"+err.message;running=false;start.disabled=false}
+};
+})();
+</script>
