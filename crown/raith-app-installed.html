@@ -1,5 +1,5 @@
 <div style="max-width:800px;margin:auto;background:white;color:black">
-<canvas id="screen" width="800" height="480" tabindex="0" style="width:100%;height:auto;display:block;touch-action:none"></canvas>
+<canvas id="screen" width="800" height="480" tabindex="0" style="width:100%;height:auto;display:none;touch-action:none"></canvas>
 <div style="background:#101510;color:#8cff8c;font:14px monospace;padding:12px">
 <b style="letter-spacing:2px">RAITH GPU</b> · ABI 1 · RGB565
 <div id="gpu-state" role="status" style="margin:8px 0;color:#eac96a">WAITING FOR SCRIPT</div>
@@ -50,23 +50,37 @@ async function readStorage(){
 }
 
 const c=document.getElementById("screen"),s=document.getElementById("status"),start=document.getElementById("start"),retry=document.getElementById("recheck"),state=document.getElementById("gpu-state");
+const repairPanel=document.getElementById("repair-panel"),repairInput=document.getElementById("repair");
 let running=false,busy=false;
+function showRepair(show){
+ if(repairPanel)repairPanel.hidden=!show;
+ if(repairInput)repairInput.disabled=!show;
+}
+function showScreen(show){c.style.display=show?"block":"none"}
+function firstFrameVisible(){
+ if(start.textContent==="GPU RUNNING")return;
+ showScreen(true);start.textContent="GPU RUNNING";start.disabled=true;
+ gpuState("GPU ACTIVE","#8cff8c");
+}
 function gpuState(label,color){state.textContent=label;state.style.color=color}
 function pending(label){
  busy=true;start.disabled=true;retry.disabled=true;retry.hidden=true;
+ showRepair(false);showScreen(false);start.textContent="START RAITH";
  gpuState(label,"#eac96a");
 }
 function available(){
  busy=false;start.disabled=false;retry.disabled=false;retry.hidden=true;
+ showRepair(false);showScreen(false);start.textContent="START RAITH";
  gpuState("GPU READY · VERIFIED","#8cff8c");
 }
 function unavailable(err){
  busy=false;running=false;start.disabled=true;retry.disabled=false;retry.hidden=false;
+ showRepair(true);showScreen(false);start.textContent="START RAITH";
  const msg=String(err?.message||err);
  const missing=/not installed|version missing/i.test(msg);
  const corrupt=/integrity|manifest mismatch|SHA-256|ABI mismatch|Unexpected imports/i.test(msg);
  gpuState(missing?"GPU NOT INSTALLED":corrupt?"GPU INTEGRITY FAILED":"GPU UNAVAILABLE","#ff7777");
- s.textContent="RAITH GPU: FAIL | "+msg+"\nInstall/repair the original raith-crown.wasm, then RECHECK GPU.";
+ s.textContent="RAITH GPU: FAIL | "+msg+(repairPanel?"\nSelect the original raith-crown.wasm below.":"\nUse the separate RAITH GPU installer, then RECHECK GPU.");
 }
 async function checkGPU(){
  if(busy||running)return false;
@@ -88,7 +102,7 @@ start.onclick=async()=>{
  if(busy||running||start.disabled)return;
  const boot=performance.now();pending("STARTING GPU...");
  let v;try{v=await readStorage()}catch(err){unavailable(err);return}
- busy=false;running=true;gpuState("GPU ACTIVE","#8cff8c");
+ busy=false;running=true;gpuState("RENDERING FIRST FRAME...","#eac96a");
  try{launch(v,boot)}catch(err){appFailed(err)}
 };
 
@@ -137,6 +151,7 @@ function present(){
  const p=new Uint8Array(e.memory.buffer,e.llm_pixels(),w*h*2),o=img.data;
  for(let i=0;i<w*h;i++){const v=p[2*i]*256+p[2*i+1];o[4*i]=((v>>11)&31)*255/31;o[4*i+1]=((v>>5)&63)*255/63;o[4*i+2]=(v&31)*255/31;o[4*i+3]=255}
  ctx.putImageData(img,0,0);
+firstFrameVisible();
 }
 let last=performance.now(),seconds=0,first=null,count=0,stamp=last,fps=0;
 app.init?.(gpu);

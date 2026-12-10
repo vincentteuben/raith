@@ -1,11 +1,15 @@
 <div style="max-width:800px;margin:auto;background:white;color:black">
-<canvas id="screen" width="800" height="480" tabindex="0" style="width:100%;height:auto;display:block;touch-action:none"></canvas>
+<canvas id="screen" width="800" height="480" tabindex="0" style="width:100%;height:auto;display:none;touch-action:none"></canvas>
 <div style="background:#101510;color:#8cff8c;font:14px monospace;padding:12px">
 <b style="letter-spacing:2px">RAITH GPU</b> · ABI 1 · RGB565
 <div id="gpu-state" role="status" style="margin:8px 0;color:#eac96a">WAITING FOR SCRIPT</div>
 <button id="start" style="width:100%;padding:12px;font-weight:bold" disabled>START RAITH</button>
 <button id="recheck" style="width:100%;padding:10px;margin-top:6px" disabled hidden>RECHECK GPU</button>
-<label style="display:block;margin-top:8px">INSTALL / REPAIR GPU (original raith-crown.wasm)<input id="repair" type="file" style="display:block;width:100%;margin-top:5px" disabled></label>
+<div id="repair-panel" hidden style="margin-top:12px">
+<label for="repair">INSTALL / REPAIR GPU</label>
+<div style="margin:6px 0">Download <a style="color:#8cff8c;text-decoration:underline" href="https://github.com/vincentteuben/raith/releases/download/llm-crown-micro/raith-crown.wasm" target="_blank" rel="noopener noreferrer" download>raith-crown.wasm</a> and select the file.</div>
+<input id="repair" type="file" style="display:block;width:100%;margin-top:5px" disabled>
+</div>
 </div>
 <pre id="status" style="background:#101510;color:#8cff8c;padding:12px;white-space:pre-wrap">RAITH: waiting for installed runtime</pre>
 </div><script>
@@ -54,23 +58,37 @@ async function writeStorage(b){
 }
 
 const c=document.getElementById("screen"),s=document.getElementById("status"),start=document.getElementById("start"),retry=document.getElementById("recheck"),state=document.getElementById("gpu-state");
+const repairPanel=document.getElementById("repair-panel"),repairInput=document.getElementById("repair");
 let running=false,busy=false;
+function showRepair(show){
+ if(repairPanel)repairPanel.hidden=!show;
+ if(repairInput)repairInput.disabled=!show;
+}
+function showScreen(show){c.style.display=show?"block":"none"}
+function firstFrameVisible(){
+ if(start.textContent==="GPU RUNNING")return;
+ showScreen(true);start.textContent="GPU RUNNING";start.disabled=true;
+ gpuState("GPU ACTIVE","#8cff8c");
+}
 function gpuState(label,color){state.textContent=label;state.style.color=color}
 function pending(label){
  busy=true;start.disabled=true;retry.disabled=true;retry.hidden=true;
+ showRepair(false);showScreen(false);start.textContent="START RAITH";
  gpuState(label,"#eac96a");
 }
 function available(){
  busy=false;start.disabled=false;retry.disabled=false;retry.hidden=true;
+ showRepair(false);showScreen(false);start.textContent="START RAITH";
  gpuState("GPU READY · VERIFIED","#8cff8c");
 }
 function unavailable(err){
  busy=false;running=false;start.disabled=true;retry.disabled=false;retry.hidden=false;
+ showRepair(true);showScreen(false);start.textContent="START RAITH";
  const msg=String(err?.message||err);
  const missing=/not installed|version missing/i.test(msg);
  const corrupt=/integrity|manifest mismatch|SHA-256|ABI mismatch|Unexpected imports/i.test(msg);
  gpuState(missing?"GPU NOT INSTALLED":corrupt?"GPU INTEGRITY FAILED":"GPU UNAVAILABLE","#ff7777");
- s.textContent="RAITH GPU: FAIL | "+msg+"\nInstall/repair the original raith-crown.wasm, then RECHECK GPU.";
+ s.textContent="RAITH GPU: FAIL | "+msg+(repairPanel?"\nSelect the original raith-crown.wasm below.":"\nUse the separate RAITH GPU installer, then RECHECK GPU.");
 }
 async function checkGPU(){
  if(busy||running)return false;
@@ -92,12 +110,11 @@ start.onclick=async()=>{
  if(busy||running||start.disabled)return;
  const boot=performance.now();pending("STARTING GPU...");
  let v;try{v=await readStorage()}catch(err){unavailable(err);return}
- busy=false;running=true;gpuState("GPU ACTIVE","#8cff8c");
+ busy=false;running=true;gpuState("RENDERING FIRST FRAME...","#eac96a");
  try{launch(v,boot)}catch(err){appFailed(err)}
 };
 
 const repair=document.getElementById("repair");
-repair.disabled=false;
 repair.onchange=async()=>{
  const file=repair.files[0];repair.value="";if(!file||busy||running)return;
  pending("VERIFYING GPU FILE...");repair.disabled=true;
@@ -106,7 +123,7 @@ repair.onchange=async()=>{
    gpuState("INSTALLING GPU...","#eac96a");await writeStorage(v.b);
    busy=false;await checkGPU();
  }catch(err){unavailable(err)}
- finally{repair.disabled=false}
+ finally{repair.disabled=repairPanel.hidden}
 };
 
 function launch({b,e,integrity},boot){
@@ -134,6 +151,7 @@ if(e.llm_crown(x+24*Math.sin(t*.7),y+12*Math.sin(t*.5)))throw Error("KEHMRA draw
 const pixels=new Uint8Array(e.memory.buffer,e.llm_pixels(),w*h*2);
 for(let i=0;i<w*h;i++){const p=pixels[2*i]*256+pixels[2*i+1];img.data[4*i]=((p>>11)&31)*255/31;img.data[4*i+1]=((p>>5)&63)*255/63;img.data[4*i+2]=(p&31)*255/31;img.data[4*i+3]=255}
 ctx.putImageData(img,0,0);
+firstFrameVisible();
 if(firstFrame===null)firstFrame=performance.now();else if(firstRaf===null)firstRaf=now;
 s.textContent="RAITH + RASTA + KEHMRA: PASS\nWASM: "+b.length+" bytes | "+integrity+" PASS | IndexedDB | imports 0\n800 × 480 RGB565 | Touch / arrow keys"+ "\nBoot to first frame: "+Math.round(firstFrame-boot)+" ms | WASM ready: "+Math.round(ready-boot)+" ms"+ "\nFirst animation callback: "+(firstRaf===null?"pending":Math.round(firstRaf-firstFrame)+" ms");
 requestAnimationFrame(frame);
