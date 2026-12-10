@@ -1,0 +1,13 @@
+{
+  "abi": 1,
+  "width": 800,
+  "height": 480,
+  "format": "RGB565",
+  "bytes": 12786,
+  "sha256": "115b055a4426b2efdbe5aa2aa482cff91cf51f8f9615994f0349ebb95febe017",
+  "fnv1a32": "4b98ee51",
+  "imports": 0,
+  "gzip_bytes": 6600,
+  "gzip_base64_chars": 8800,
+  "gzip_sha256": "0555b270ff65418ce4adf2f524d2f902ddfbb7c2a8987b5669cbcc7e54836d8b"
+}
