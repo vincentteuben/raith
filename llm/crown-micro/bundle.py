@@ -78,3 +78,12 @@ assert "readwrite" not in installed and "atob(" not in installed and packed64 no
 (out/"raith-crown-installed.html").write_text(installed)
 manifest["installation"]={"schema":1,"database":"RAITH_GPU","version":1,"store":"runtime","key":"crown-abi1:"+manifest["sha256"]}
 (out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
+
+# Generic apps reuse the same installed Crown ABI and exact storage key.
+app=pathlib.Path("llm/crown-micro/app-installed.html").read_text().replace("__STORAGE_JS__",readonly)
+assert "readwrite" not in app and "atob(" not in app and packed64 not in app
+(out/"raith-app-installed.html").write_text(app)
+start=app.index("// BEGIN APPLICATION")
+end=app.index("// END APPLICATION",start)+len("// END APPLICATION")
+maze=pathlib.Path("llm/crown-micro/maze-chase.js").read_text().strip()
+(out/"raith-maze-installed.html").write_text(app[:start]+maze+app[end:])

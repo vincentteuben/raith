@@ -36,6 +36,8 @@ jobs:
             .pio/build/LLM/crown-micro/raith-install.html
             .pio/build/LLM/crown-micro/raith-install-file.html
             .pio/build/LLM/crown-micro/raith-crown-installed.html
+            .pio/build/LLM/crown-micro/raith-app-installed.html
+            .pio/build/LLM/crown-micro/raith-maze-installed.html
             .pio/build/LLM/crown-micro/manifest.json
           include-hidden-files: true
       - name: Publish tested micro crown
@@ -44,7 +46,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view llm-crown-micro >/dev/null 2>&1 || gh release create llm-crown-micro --target "$GITHUB_SHA" --title "RAITH freestanding KEHMRA crown" --prerelease --notes "Tested zero-import crown runtime."
-          gh release upload llm-crown-micro .pio/build/LLM/crown-micro/raith-crown.wasm .pio/build/LLM/crown-micro/raith-crown.b64 .pio/build/LLM/crown-micro/raith-crown.html .pio/build/LLM/crown-micro/manifest.json .pio/build/LLM/crown-micro/raith-crown.gz.b64 .pio/build/LLM/crown-micro/raith-crown-inline.html .pio/build/LLM/crown-micro/raith-crown-auto.html .pio/build/LLM/crown-micro/raith-crown-sync.html .pio/build/LLM/crown-micro/raith-crown-compact.html .pio/build/LLM/crown-micro/raith-crown-decimal.html .pio/build/LLM/crown-micro/raith-crown-static.html .pio/build/LLM/crown-micro/raith-crown-static.js .pio/build/LLM/crown-micro/raith-install.html .pio/build/LLM/crown-micro/raith-install-file.html .pio/build/LLM/crown-micro/raith-crown-installed.html --clobber
+          gh release upload llm-crown-micro .pio/build/LLM/crown-micro/raith-crown.wasm .pio/build/LLM/crown-micro/raith-crown.b64 .pio/build/LLM/crown-micro/raith-crown.html .pio/build/LLM/crown-micro/manifest.json .pio/build/LLM/crown-micro/raith-crown.gz.b64 .pio/build/LLM/crown-micro/raith-crown-inline.html .pio/build/LLM/crown-micro/raith-crown-auto.html .pio/build/LLM/crown-micro/raith-crown-sync.html .pio/build/LLM/crown-micro/raith-crown-compact.html .pio/build/LLM/crown-micro/raith-crown-decimal.html .pio/build/LLM/crown-micro/raith-crown-static.html .pio/build/LLM/crown-micro/raith-crown-static.js .pio/build/LLM/crown-micro/raith-install.html .pio/build/LLM/crown-micro/raith-install-file.html .pio/build/LLM/crown-micro/raith-crown-installed.html .pio/build/LLM/crown-micro/raith-app-installed.html .pio/build/LLM/crown-micro/raith-maze-installed.html --clobber
           for asset in raith-crown-words8.html raith-crown-words12.html; do
             if gh release view llm-crown-micro --json assets --jq '.assets[].name' | grep -Fxq "$asset"; then
               gh release delete-asset llm-crown-micro "$asset" --yes

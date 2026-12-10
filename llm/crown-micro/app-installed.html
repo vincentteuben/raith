@@ -1,0 +1,78 @@
+<div style="max-width:800px;margin:auto;background:white;color:black">
+<canvas id="screen" width="800" height="480" tabindex="0" style="width:100%;height:auto;display:block;touch-action:none"></canvas>
+<button id="start" style="width:100%;padding:12px" disabled>START RAITH</button>
+<pre id="status" style="background:#101510;color:#8cff8c;padding:12px;white-space:pre-wrap">RAITH: waiting for script</pre>
+</div>
+<script>
+(()=>{
+__STORAGE_JS__
+const c=document.getElementById("screen"),s=document.getElementById("status"),start=document.getElementById("start");
+let running=false;
+start.disabled=false;s.textContent="RAITH: ready; click START";
+start.onclick=async()=>{
+if(running)return;running=true;start.disabled=true;
+const boot=performance.now();s.textContent="RAITH: reading installed runtime";
+try{
+const {b,e,integrity}=await readStorage();
+const ready=performance.now();
+const w=e.llm_width(),h=e.llm_height();
+if(w!==800||h!==480||e.llm_version()!==1)throw Error("ABI mismatch");
+c.width=w;c.height=h;
+const ctx=c.getContext("2d",{alpha:false}),img=ctx.createImageData(w,h);
+let mask=0;
+const keyMap={ArrowLeft:1,ArrowRight:2,ArrowUp:4,ArrowDown:8,Space:16,Enter:32};
+function key(ev,down){const k=keyMap[ev.code||ev.key];if(!k)return;ev.preventDefault();mask=down?mask|k:mask&~k;e.llm_keys(mask)}
+c.onkeydown=ev=>key(ev,true);c.onkeyup=ev=>key(ev,false);
+c.onblur=()=>{mask=0;e.llm_reset_input()};
+function pointer(ev,down){const r=c.getBoundingClientRect();if(r.width&&r.height)e.llm_pointer(ev.pointerId,Math.floor((ev.clientX-r.left)*w/r.width),Math.floor((ev.clientY-r.top)*h/r.height),down)}
+c.onpointerdown=ev=>{c.focus();c.setPointerCapture(ev.pointerId);pointer(ev,1)};
+c.onpointermove=ev=>{if(c.hasPointerCapture(ev.pointerId))pointer(ev,1)};
+c.onpointerup=c.onpointercancel=c.onlostpointercapture=ev=>pointer(ev,0);
+const gpu=Object.freeze({
+ width:w,height:h,
+ rgb:(r,g,b)=>((r&248)<<8)|((g&252)<<3)|(b>>3),
+ clear:color=>e.llm_clear(color),
+ pixel:(x,y,color)=>e.llm_pixel(x,y,color),
+ readPixel:(x,y)=>e.llm_get_pixel(x,y),
+ rect:(x,y,w,h,color)=>e.llm_rect(x,y,w,h,color),
+ line:(x,y,X,Y,rgba)=>e.llm_rasta_line(x,y,X,Y,rgba>>>0),
+ keys:()=>e.llm_key_state(),
+ contacts:()=>Array.from({length:e.llm_contact_count()},(_,i)=>({id:e.llm_contact(i,0),x:e.llm_contact(i,1),y:e.llm_contact(i,2)}))
+});
+// BEGIN APPLICATION: replace only this block for a new app.
+let x=400,y=240;
+const app={
+ frame(g,dt,seconds){
+  const k=g.keys(),p=g.contacts()[0];
+  x+=((k&2?1:0)-(k&1?1:0))*150*dt;
+  y+=((k&8?1:0)-(k&4?1:0))*150*dt;
+  if(p){x=p.x;y=p.y}
+  x=Math.max(60,Math.min(740,x));y=Math.max(60,Math.min(420,y));
+  g.clear(0xffff);
+  g.rect(Math.round(x-45+20*Math.sin(seconds)),Math.round(y-45),90,90,0x001f);
+ }
+};
+// END APPLICATION
+function present(){
+ const p=new Uint8Array(e.memory.buffer,e.llm_pixels(),w*h*2),o=img.data;
+ for(let i=0;i<w*h;i++){const v=p[2*i]*256+p[2*i+1];o[4*i]=((v>>11)&31)*255/31;o[4*i+1]=((v>>5)&63)*255/63;o[4*i+2]=(v&31)*255/31;o[4*i+3]=255}
+ ctx.putImageData(img,0,0);
+}
+let last=performance.now(),seconds=0,first=null,count=0,stamp=last,fps=0;
+app.init?.(gpu);
+function frame(now){
+ try{
+ const dt=Math.max(0,Math.min(.1,(now-last)/1000));last=now;seconds+=dt;
+ app.frame(gpu,dt,seconds);present();
+ count++;
+ if(first===null||now-stamp>=1000){if(first===null)first=performance.now();else{fps=Math.round(count*1000/(now-stamp));count=0;stamp=now;}
+ s.textContent="RAITH GPU: PASS | IndexedDB | "+integrity+" PASS\nWASM: "+b.length+" bytes | imports 0 | 800 × 480 RGB565\nBoot: "+Math.round(first-boot)+" ms | WASM ready: "+Math.round(ready-boot)+" ms | FPS: "+(fps||"measuring")+(app.status?"\n"+app.status():"");}
+
+ requestAnimationFrame(frame);
+ }catch(err){s.textContent="RAITH APP: FAIL\n"+err.message;running=false;start.disabled=false}
+}
+frame(last);
+}catch(err){s.textContent="RAITH BOOT: FAIL\n"+err.message;running=false;start.disabled=false}
+};
+})();
+</script>

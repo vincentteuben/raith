@@ -44,3 +44,22 @@ app.canvas.onpointerup({pointerId:1,clientX:500,clientY:300});const touched=app.
 records.get(key).bytes[0]^=1;app=host(loader);await app.ui.start.onclick();assert.match(app.ui.status.textContent,/FAIL.*[\s\S]*integrity mismatch/);assert.equal(writes,1);
 setup=host(manual);setup.ui.file.files=[{arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)}];await setup.ui.file.onchange();assert.match(setup.ui.status.textContent,/PASS/);assert.equal(writes,2);
 assert.ok(reads>=4);console.log("PASS: verified install, independent read-only context, real framebuffer/input, missing/corrupt runtime, manual fallback; mock IndexedDB");
+
+for(const name of ["raith-app-installed.html","raith-maze-installed.html"]){
+ const html=(await read(name)).toString();
+ assert.ok(!/\batob\(|\bfetch\(|readwrite|createObjectStore|\.put\(/.test(html));
+ const game=host(html);await game.ui.start.onclick();
+ assert.match(game.ui.status.textContent,/RAITH GPU: PASS/);
+ const first=game.frame();assert.ok(first.some((v,i)=>i%4!==3&&v!==0));
+ if(name.includes("maze")){
+ assert.match(game.ui.status.textContent,/MAZE CHASE/);
+ game.canvas.onkeydown({code:"ArrowRight",preventDefault(){}});
+ const start=performance.now();for(let i=1;i<=5;i++)game.next()(start+i*100);
+ game.canvas.onkeyup({code:"ArrowRight",preventDefault(){}});
+ assert.notDeepEqual(game.frame(),first,"Maze moves using real GPU");
+ }else{
+ game.canvas.onpointerdown({pointerId:1,clientX:500,clientY:300});game.next()(performance.now()+16);assert.notDeepEqual(game.frame(),first);
+ }
+ assert.equal(writes,2);
+ console.log(name+": PASS: real WASM framebuffer/input, read-only installed runtime");
+}
