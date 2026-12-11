@@ -83,10 +83,12 @@ bool color_test(){
 }
 
 
+// Match Elecrow's GT911 reference: register-address write with STOP,
+// followed by an independent I2C read. Use standard-mode 100 kHz.
 bool read_reg(uint16_t reg,uint8_t* data,size_t n){
     Wire.beginTransmission(touch_addr);
     Wire.write(uint8_t(reg>>8));Wire.write(uint8_t(reg));
-    if(Wire.endTransmission(false)!=0)return false;
+    if(Wire.endTransmission(true)!=0)return false;
     if(Wire.requestFrom(touch_addr,n)!=n){
         while(Wire.available())Wire.read();
         return false;
@@ -97,35 +99,72 @@ bool read_reg(uint16_t reg,uint8_t* data,size_t n){
 bool clear_status(){
     Wire.beginTransmission(touch_addr);
     Wire.write(uint8_t(0x81));Wire.write(uint8_t(0x4e));Wire.write(uint8_t(0));
-    return Wire.endTransmission()==0;
+    return Wire.endTransmission(true)==0;
 }
-bool touch_init(){
-    if(!Wire.begin(19,20,400000))return false;
-    Wire.setTimeOut(20);
+bool touch_bus=false;
+uint32_t last_probe=0;
+unsigned touch_errors=0;
+bool touch_probe(){
+    last_probe=millis();
     for(uint8_t addr:{uint8_t(0x5d),uint8_t(0x14)}){
         touch_addr=addr;
         uint8_t id[4]{};
         if(read_reg(0x8140,id,sizeof id)&&id[0]=='9'&&id[1]=='1'&&id[2]=='1'){
-            Serial.printf("GT911 | address 0x%02X | product %.4s | GPIO19/20 | XY reversed\n",unsigned(addr),reinterpret_cast<char*>(id));
-            last_touch_ok=millis();return true;
+            Serial.printf("GT911 | address 0x%02X | product %.4s | 100 kHz | STOP reads\n",unsigned(addr),reinterpret_cast<char*>(id));
+            last_touch_ok=millis();touch_errors=0;
+            uint8_t dimensions[4]{};
+            if(read_reg(0x8048,dimensions,sizeof dimensions)){
+                Serial.printf("GT911 | configured raw size %u x %u\n",CrowPanelTouch::le16(dimensions),CrowPanelTouch::le16(dimensions+2));
+            }
+            return true;
         }
     }
     touch_addr=0;return false;
 }
+bool touch_init(){
+    touch_bus=Wire.begin(19,20,100000);
+    if(!touch_bus){Serial.println("GT911 | I2C begin FAIL");return false;}
+    Wire.setTimeOut(20);
+    for(unsigned attempt=0;attempt<3;++attempt){
+        if(touch_probe())return true;
+        delay(100);
+    }
+    return false;
+}
 void touch_poll(){
-    if(!touch_addr)return;
+    if(!touch_bus)return;
     const uint32_t now=millis();
+    if(!touch_addr){
+        if(now-last_probe>=1000)touch_probe();
+        if(!touch_addr)return;
+    }
     uint8_t status=0;
     bool ok=read_reg(0x814e,&status,1);
     if(ok&&(status&0x80u)){
         const unsigned n=status&15u;
         uint8_t data[CrowPanelTouch::max_points*8]{};
-        const bool got=n<=CrowPanelTouch::max_points&&(!n||read_reg(0x814f,data,n*8));
+        bool got=n<=CrowPanelTouch::max_points;
+        // Match reference driver: read seven bytes per eight-byte record.
+        for(unsigned i=0;got&&i<n;++i)
+            got=read_reg(uint16_t(0x814f+8*i),data+i*8,7);
         const bool ack=clear_status();
-        ok=got&&ack&&CrowPanelTouch::decode(contacts,data,n);
+        const bool decoded=got&&ack&&CrowPanelTouch::decode(contacts,data,n);
+        if(got&&ack&&!decoded){
+            Serial.printf("GT911 | invalid report | status=0x%02X | count=%u\n",unsigned(status),n);
+            for(unsigned i=0;i<n&&i<CrowPanelTouch::max_points;++i)
+                Serial.printf("GT911 raw | id=%u x=%u y=%u\n",unsigned(data[8*i]),CrowPanelTouch::le16(data+8*i+1),CrowPanelTouch::le16(data+8*i+3));
+        }
+        ok=decoded;
     }
-    if(ok)last_touch_ok=now;
-    else if(now-last_touch_ok>200)contacts.reset();
+    if(ok){last_touch_ok=now;touch_errors=0;}
+    else {
+        ++touch_errors;
+        if(now-last_touch_ok>200)contacts.reset();
+        if(touch_errors>=3){
+            Serial.println("GT911 | communication lost; retrying detection");
+            contacts.reset();touch_addr=0;last_probe=now;touch_errors=0;
+        }
+    }
     Touch::Contact active[10]{};
     const unsigned n=contacts.get(active,10);
     if(n!=last_count||(n&&now-last_touch_log>=100)){
@@ -206,7 +245,7 @@ bool run_crowpanel(void (*application_frame)(Game&)){
     pixels=static_cast<uint8_t*>(heap_caps_malloc(BYTES,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
     if(!artwork||!pixels){Serial.println("CrowPanel frame allocation | FAIL");return false;}
     if(!lcd_init()||!color_test())return false;
-    if(!touch_init())Serial.println("GT911 | not detected; display-only mode");
+    if(!touch_init())Serial.println("GT911 | not detected; retrying in background");
     display.reset(new(std::nothrow) Native565Framebuffer(W,H,artwork,pixels));
     if(!display)return false;
     game.reset(new(std::nothrow) Game(*display,contacts));
