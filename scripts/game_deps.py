@@ -14,8 +14,9 @@ def checkout(name, url, revision):
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except subprocess.CalledProcessError:
         subprocess.check_call(["git", "-C", path, "fetch", "origin", revision])
+    pinned = subprocess.check_output(["git", "-C", path, "rev-parse", revision + "^{commit}"], text=True).strip()
     current = subprocess.check_output(["git", "-C", path, "rev-parse", "HEAD"], text=True).strip()
-    if current != revision:
+    if current != pinned:
         subprocess.check_call(["git", "-C", path, "checkout", "--detach", revision])
     return path
 
