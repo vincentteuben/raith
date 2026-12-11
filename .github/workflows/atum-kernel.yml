@@ -23,11 +23,11 @@ jobs:
       - run: python kernel/build_native.py build/raith.img
       - if: runner.os == 'Linux'
         run: |
-          g++ -std=c++17 -Wall -Wextra -Werror -DATUM_BURNER_NULL -Iinclude -Iatum/include atum/src/target/posix/bootloader.cpp test/atum_kernel.cpp -o build/test-kernel
+          g++ -std=c++17 -Wall -Wextra -Werror -DATUM_BURNER_NULL -Iinclude -Iatum/include atum/src/target/posix/bootloader.cpp kernel/tests/atum_kernel.cpp -o build/test-kernel
           build/test-kernel build/raith.img build/store.nv
       - if: runner.os == 'Windows'
         run: |
-          g++ -std=c++17 -Wall -Wextra -Werror -DATUM_BURNER_WINDOWS -Iinclude -Iatum/include atum/src/target/windows/bootloader.cpp test/atum_kernel.cpp -o build/test-kernel.exe
+          g++ -std=c++17 -Wall -Wextra -Werror -DATUM_BURNER_WINDOWS -Iinclude -Iatum/include atum/src/target/windows/bootloader.cpp kernel/tests/atum_kernel.cpp -o build/test-kernel.exe
           ./build/test-kernel.exe build/raith.img build/store.nv
       - uses: actions/upload-artifact@v4
         with:
