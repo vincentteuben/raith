@@ -67,10 +67,10 @@ static void gt911_report(){
     TEST_ASSERT_TRUE(CrowPanelTouch::decode(t,report,2));
     TEST_ASSERT_EQUAL(2,t.get(c,5));
     TEST_ASSERT_EQUAL(1,c[0].id);
-    TEST_ASSERT_EQUAL(0,c[0].x);
-    TEST_ASSERT_EQUAL(0,c[0].y);
-    TEST_ASSERT_EQUAL(799,c[1].x);
-    TEST_ASSERT_EQUAL(479,c[1].y);
+    TEST_ASSERT_EQUAL(799,c[0].x);
+    TEST_ASSERT_EQUAL(479,c[0].y);
+    TEST_ASSERT_EQUAL(0,c[1].x);
+    TEST_ASSERT_EQUAL(0,c[1].y);
     TEST_ASSERT_FALSE(CrowPanelTouch::decode(t,report,6));
     TEST_ASSERT_EQUAL(2,t.get(c,5));
     const uint8_t bad[]={3,0xff,0xff,0,0,0,0,0};
@@ -79,4 +79,23 @@ static void gt911_report(){
     TEST_ASSERT_TRUE(CrowPanelTouch::decode(t,nullptr,0));
     TEST_ASSERT_EQUAL(0,t.get(c,5));
 }
-int main(){UNITY_BEGIN();RUN_TEST(pixel);RUN_TEST(fill);RUN_TEST(blit);RUN_TEST(contacts);RUN_TEST(native_words);RUN_TEST(gt911_report);return UNITY_END();}
+static void gt911_axes(){
+    Contacts t;Touch::Contact c[5]{};
+    const uint8_t report[]={
+        0,0,0,0,0,0,0,0, // top left
+        1,0x1f,0x03,0,0,0,0,0, // top right
+        2,0,0,0xdf,0x01,0,0,0, // bottom left
+        3,0x1f,0x03,0xdf,0x01,0,0,0, // bottom right
+        4,0x90,0x01,0xf0,0,0,0,0 // center
+    };
+    TEST_ASSERT_TRUE(CrowPanelTouch::decode(t,report,5));
+    TEST_ASSERT_EQUAL(5,t.get(c,5));
+    const int xs[]={0,799,0,799,400};
+    const int ys[]={0,0,479,479,240};
+    for(unsigned i=0;i<5;++i){
+        TEST_ASSERT_EQUAL(i,c[i].id);
+        TEST_ASSERT_EQUAL(xs[i],c[i].x);
+        TEST_ASSERT_EQUAL(ys[i],c[i].y);
+    }
+}
+int main(){UNITY_BEGIN();RUN_TEST(pixel);RUN_TEST(fill);RUN_TEST(blit);RUN_TEST(contacts);RUN_TEST(native_words);RUN_TEST(gt911_report);RUN_TEST(gt911_axes);return UNITY_END();}

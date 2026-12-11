@@ -5,8 +5,8 @@ constexpr int W=800,H=480;
 constexpr unsigned max_points=5;
 inline unsigned le16(const uint8_t* p) {return unsigned(p[0])|(unsigned(p[1])<<8);}
 inline int mapped(unsigned raw,int size) {
-    if(raw>unsigned(size))raw=unsigned(size);
-    return int((unsigned(size)-raw)*unsigned(size-1)/unsigned(size));
+    // Physical V2.0 acceptance: raw X/Y already follow display axes.
+    return raw>=unsigned(size)?size-1:int(raw);
 }
 // Decode complete GT911 report; invalid reports do not mutate contacts.
 inline bool decode(Contacts& out,const uint8_t* data,unsigned count) {

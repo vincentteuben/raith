@@ -147,7 +147,12 @@ firmware callback. Native RGB565 artwork words are presented directly
 No direct writes into the LCD DMA buffer.
 
 GT911 uses I2C SDA19/SCL20, no interrupt/reset pins, both standard addresses
-probed, five contacts, and Elecrow V2.0 reversed X and Y mapping.
+probed, five contacts, and direct X/Y mapping based on physical V2.0 testing.
+Raw coordinates equal to the configured width/height clamp to the final pixel.
+Physical testing confirmed GT911 at 0x14, raw size 800x480, touch/move/release
+and red crosshairs after reseating the touchscreen connector. The previous
+reversed axes were corrected in the decoder; verify the corrected orientation
+on hardware before accepting it.
 Touch absence is reported and Hello World still runs. Observe serial
 `TOUCH | ... x=... y=...` for down/move/release. For visual validation
 use `pio run -e crowpanel_touch -t upload` (same app with red host
