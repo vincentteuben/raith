@@ -1,0 +1,28 @@
+name: Linux C++ game starter
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'include/**', 'scripts/**', 'platformio.ini', 'test/test_game/**', '.github/workflows/game-linux.yml']
+  workflow_dispatch:
+jobs:
+  game:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install platformio
+      - run: pio test -e test_game
+      - uses: actions/checkout@v4
+        with:
+          repository: libsdl-org/SDL
+          ref: release-3.2.0
+          path: sdl
+      - run: |
+          cmake -S sdl -B /tmp/sdl-build -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_UNIX_CONSOLE_BUILD=ON
+          cmake --build /tmp/sdl-build --parallel 2
+          sudo cmake --install /tmp/sdl-build
+          sudo ldconfig
+      - run: pio run -e linux
+      - run: pio test -e test_native

@@ -1,5 +1,9 @@
 #include <SDL3/SDL.h>
+#ifdef RAITH_GAME_STARTER
+#include "raith_game.h"
+#else
 #include "application.h"
+#endif
 static constexpr int W=800,H=480;
 static uint8_t buffer[W*H*2];
 static uint16_t native[W*H];
@@ -10,6 +14,9 @@ int main(){
     auto texture=renderer?SDL_CreateTexture(renderer,SDL_PIXELFORMAT_RGB565,SDL_TEXTUREACCESS_STREAMING,W,H):nullptr;
     if(!texture){SDL_Quit();return 1;}
     Framebuffer display(W,H,buffer); Contacts touch;
+#ifdef RAITH_GAME_STARTER
+    raith::Game game(display,touch);
+#endif
     SDL_SetRenderVSync(renderer,1);
     bool running=true;
     while(running){
@@ -25,7 +32,12 @@ int main(){
             if(e.type==SDL_EVENT_FINGER_DOWN || e.type==SDL_EVENT_FINGER_MOTION || e.type==SDL_EVENT_FINGER_UP)
                 touch.update(uint32_t(e.tfinger.fingerID)+1,int(e.tfinger.x*W),int(e.tfinger.y*H),e.type!=SDL_EVENT_FINGER_UP);
         }
+        if(!running) break;
+#ifdef RAITH_GAME_STARTER
+        frame(game);
+#else
         application(display,touch);
+#endif
         for(int i=0;i<W*H;++i) native[i]=(uint16_t(buffer[2*i])<<8)|buffer[2*i+1];
         SDL_UpdateTexture(texture,nullptr,native,W*2);
         SDL_RenderClear(renderer);SDL_RenderTexture(renderer,texture,nullptr,nullptr);SDL_RenderPresent(renderer);

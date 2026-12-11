@@ -4,6 +4,40 @@
 
 Portable application runtime implementing the real PocketOS-Contracts Display and Touch interfaces. No RASTA, KEHMRA or PocketOS dependency.
 
+## Start a C++ game on Linux
+
+Edit [src/application.cpp](src/application.cpp). This is the entire starter:
+
+```cpp
+#include "raith_game.h"
+
+void frame(raith::Game& game)
+{
+    game.clear(raith::Black);
+    game.text(100, 260, "Hello World!", 48, raith::White);
+}
+```
+
+```sh
+pio run -e linux
+.pio/build/linux/program
+```
+
+Requires Git, a C++17 compiler, PlatformIO and SDL3 development libraries.
+The first build fetches pinned RASTA headers, KEHMRA and TinyXML2 into
+`.pio/game-deps`. No application-side SDL, framebuffer conversion or manual
+dependency setup. The Linux host owns the 800x480 window, input and frame loop.
+The game-facing API uses RGBA8888 colors (0xRRGGBBAA); clear, pixel and rect
+replace opaque colors, while vector text uses KEHMRA's source-over coverage.
+Text coordinates use the left edge and baseline. The optional
+[game facade](include/raith_game.h) also exposes width, height, touch,
+pixel, rect and text_width. The core RAITH ABI remains independent.
+
+Headless real-framebuffer regression: `pio test -e test_game`.
+This first starter uses the existing SDL desktop host, not the independent
+ATUM-loaded native kernel; other targets and their application contracts are
+unchanged. See the kernel integration section for that separate boot path.
+
 ## Build
 
 - Linux: install SDL3 development libraries, then `pio run -e linux`.
@@ -14,7 +48,7 @@ Portable application runtime implementing the real PocketOS-Contracts Display an
 
 - Arduino UNO R3: 128x64 monochrome I2C OLED (A4 SDA, A5 SCL). Build/upload with `pio run -e arduino_uno -t upload` for SSD1306; for SH1106 use `pio run -e arduino_uno_sh1106 -t upload`. The OLED address is detected at 0x3C/0x3D. A 1024-byte BPP1 framebuffer implements Display; nonzero demo colors are white and Touch returns no contacts. The UNO targets require hardware validation.
 
-The common demo draws a green rectangle and red touch markers. RGB565 storage is big endian per the contract. Arduino uses a 160x120 logical framebuffer scaled to 320x240 to fit RAM. The exact upstream contract revision is pinned by scripts/contracts.py.
+The legacy common demo (other targets) draws a green rectangle and red touch markers. Linux uses the C++ game starter above. RGB565 storage is big endian per the contract. Arduino uses a 160x120 logical framebuffer scaled to 320x240 to fit RAM. The exact upstream contract revision is pinned by scripts/contracts.py.
 
 SDL3 dependencies must be installed locally. Target-specific changes require regression testing; see the commands below.
 
