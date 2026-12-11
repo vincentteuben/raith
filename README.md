@@ -67,3 +67,19 @@ Quick demo prompt: `Read https://github.com/vincentteuben/raith/blob/main/llms.t
 For new LLM apps start at [llm/crown-micro/raith-app.html](llm/crown-micro/raith-app.html), replacing only the marked application block. RAITH uses ATUM as a target bootstrap dependency (pinned source revision `65175be4a159e4bb28d744048e84f912344766cd`); the application API and original 57,806-byte WASM are unchanged. ATUM owns storage and transport. Normal launch is automatic, read-only and has no payload, install or network. Legacy RAITH-owned recovery and transport templates remain for explicitly requested compatibility only. See [llms.txt](llms.txt).
 
 Acceptance prompt: `Read https://github.com/vincentteuben/raith and build a simple Tetris.` Actual iPad game execution still needs verification.
+
+## Bootable RAITH kernel (ATUM integration)
+
+`python kernel/build_native.py build/raith.img` produces an independently compiled,
+relocation-free native flat image (Linux x64/AArch64, Windows x64). The native
+kernel owns the frame loop; the caller provides artwork, a framebuffer and
+render/present callbacks via the opaque runtime context in `include/raith_kernel.h`.
+The pixel conversion is shared with the existing RAITH Framebuffer. ATUM passes
+this context through untouched. The application is still a caller callback, not
+a separately loaded native application binary.
+
+`sh kernel/build_web.sh build/web <contracts-directory>` produces a separate
+WASM kernel using the actual RAITH Framebuffer. It accepts a render callback,
+exports its own frame and pixels API, and is suitable for the iPad/LLM host.
+The ATUM kernel workflow verifies independent loading, real framebuffer pixels
+and corrupt image rejection. Existing RAITH applications remain compatible.

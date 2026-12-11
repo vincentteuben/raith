@@ -1,0 +1,60 @@
+name: ATUM to RAITH kernel
+on:
+  push:
+    branches: [main]
+    paths: ['kernel/**', 'include/**', 'test/atum_*', '.github/workflows/atum-kernel.yml']
+  workflow_dispatch:
+jobs:
+  native:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: vincentteuben/atum
+          ref: d2ada88328e58b2dc6575d9a066e4eb950cc0cc9
+          path: atum
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python kernel/build_native.py build/raith.img
+      - if: runner.os == 'Linux'
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -DATUM_BURNER_NULL -Iinclude -Iatum/include atum/src/target/posix/bootloader.cpp test/atum_kernel.cpp -o build/test-kernel
+          build/test-kernel build/raith.img build/store.nv
+      - if: runner.os == 'Windows'
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -DATUM_BURNER_WINDOWS -Iinclude -Iatum/include atum/src/target/windows/bootloader.cpp test/atum_kernel.cpp -o build/test-kernel.exe
+          ./build/test-kernel.exe build/raith.img build/store.nv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RAITH-kernel-${{ matrix.os }}
+          path: build/raith.img
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: vincentteuben/atum
+          ref: d2ada88328e58b2dc6575d9a066e4eb950cc0cc9
+          path: atum
+      - uses: actions/checkout@v4
+        with:
+          repository: vincentteuben/PocketOS-Contracts
+          ref: b84042492a00d497d0939b10d534b3abf23e6bcb
+          path: contracts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: sudo apt-get update && sudo apt-get install -y clang lld
+      - run: sh atum/tools/build_wasm_burner.sh "$PWD/build/atum"
+      - run: sh kernel/build_web.sh build/web contracts
+      - run: node test/atum_web.mjs build/atum build/web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RAITH-kernel-wasm
+          path: build/web/raith.img

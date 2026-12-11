@@ -1,6 +1,7 @@
 #pragma once
 #include "Display.h"
 #include "Touch.h"
+#include "raith_pixels.h"
 #include <string.h>
 
 class Framebuffer final : public Display {
@@ -40,7 +41,7 @@ public:
             if(last>get_resolution_x()-x) last=get_resolution_x()-x;
             if(first>=last) continue;
             auto p=data+2*((y+j)*get_resolution_x()+x+first);
-            for(int i=first;i<last;++i){uint16_t c=src[j*w+i];*p++=uint8_t(c>>8);*p++=uint8_t(c);}
+            RaithPixels::write_span(p,src+j*w+first,uint32_t(last-first));
         }
     }
     const void* pixels() const override { return data; }
