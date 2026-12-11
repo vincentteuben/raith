@@ -6,6 +6,9 @@
 #include "crowpanel_raith_image.h"
 #include <Arduino.h>
 #include <Wire.h>
+#include <driver/gpio.h>
+#include <soc/soc.h>
+#include <soc/usb_serial_jtag_reg.h>
 #include <esp_heap_caps.h>
 #include <esp_timer.h>
 #include <esp_lcd_panel_rgb.h>
@@ -83,18 +86,22 @@ bool color_test(){
 }
 
 
-// Match Elecrow's GT911 reference: register-address write with STOP,
-// followed by an independent I2C read. Use standard-mode 100 kHz.
-bool read_reg(uint16_t reg,uint8_t* data,size_t n){
+// GPIO19/20 are also native USB pads. This board uses the UART0 bridge,
+// so it is safe to release the USB Serial/JTAG PHY at runtime (no eFuses).
+bool repeated_start=false;
+bool read_transaction(uint16_t reg,uint8_t* data,size_t n,bool repeated){
     Wire.beginTransmission(touch_addr);
     Wire.write(uint8_t(reg>>8));Wire.write(uint8_t(reg));
-    if(Wire.endTransmission(true)!=0)return false;
+    if(Wire.endTransmission(!repeated)!=0)return false;
     if(Wire.requestFrom(touch_addr,n)!=n){
         while(Wire.available())Wire.read();
         return false;
     }
     for(size_t i=0;i<n;++i)data[i]=uint8_t(Wire.read());
     return true;
+}
+bool read_reg(uint16_t reg,uint8_t* data,size_t n){
+    return read_transaction(reg,data,n,repeated_start);
 }
 bool clear_status(){
     Wire.beginTransmission(touch_addr);
@@ -104,27 +111,46 @@ bool clear_status(){
 bool touch_bus=false;
 uint32_t last_probe=0;
 unsigned touch_errors=0;
+unsigned probes=0;
 bool touch_probe(){
     last_probe=millis();
+    const bool verbose=(probes++%5)==0;
     for(uint8_t addr:{uint8_t(0x5d),uint8_t(0x14)}){
         touch_addr=addr;
-        uint8_t id[4]{};
-        if(read_reg(0x8140,id,sizeof id)&&id[0]=='9'&&id[1]=='1'&&id[2]=='1'){
-            Serial.printf("GT911 | address 0x%02X | product %.4s | 100 kHz | STOP reads\n",unsigned(addr),reinterpret_cast<char*>(id));
-            last_touch_ok=millis();touch_errors=0;
-            uint8_t dimensions[4]{};
-            if(read_reg(0x8048,dimensions,sizeof dimensions)){
-                Serial.printf("GT911 | configured raw size %u x %u\n",CrowPanelTouch::le16(dimensions),CrowPanelTouch::le16(dimensions+2));
+        Wire.beginTransmission(addr);
+        const uint8_t ack=Wire.endTransmission(true);
+        if(verbose)Serial.printf("GT911 probe | 0x%02X | ACK status %u\n",unsigned(addr),unsigned(ack));
+        if(ack)continue;
+        for(bool combined:{false,true}){
+            uint8_t id[4]{};
+            const bool read=read_transaction(0x8140,id,sizeof id,combined);
+            if(verbose||read)Serial.printf("GT911 ID | %s | read=%u | %02X %02X %02X %02X\n",combined?"restart":"STOP",unsigned(read),unsigned(id[0]),unsigned(id[1]),unsigned(id[2]),unsigned(id[3]));
+            if(read&&id[0]=='9'&&id[1]=='1'&&id[2]=='1'){
+                repeated_start=combined;
+                Serial.printf("GT911 | address 0x%02X | product %.4s | 100 kHz | %s\n",unsigned(addr),reinterpret_cast<char*>(id),combined?"restart":"STOP");
+                last_touch_ok=millis();touch_errors=0;
+                uint8_t dimensions[4]{};
+                if(read_reg(0x8048,dimensions,sizeof dimensions)){
+                    Serial.printf("GT911 | configured raw size %u x %u\n",CrowPanelTouch::le16(dimensions),CrowPanelTouch::le16(dimensions+2));
+                }
+                return true;
             }
-            return true;
         }
     }
+    if(verbose)Serial.printf("I2C idle | SDA=%d SCL=%d | USB pad=%u\n",gpio_get_level(GPIO_NUM_19),gpio_get_level(GPIO_NUM_20),unsigned(bool(REG_READ(USB_SERIAL_JTAG_CONF0_REG)&USB_SERIAL_JTAG_USB_PAD_ENABLE)));
     touch_addr=0;return false;
 }
 bool touch_init(){
+    CLEAR_PERI_REG_MASK(USB_SERIAL_JTAG_CONF0_REG,USB_SERIAL_JTAG_USB_PAD_ENABLE);
+    gpio_reset_pin(GPIO_NUM_19);
+    gpio_reset_pin(GPIO_NUM_20);
+    pinMode(19,INPUT_PULLUP);pinMode(20,INPUT_PULLUP);
+    delay(100);
+    Serial.printf("GT911 before I2C | SDA=%d SCL=%d | USB pad=%u\n",digitalRead(19),digitalRead(20),unsigned(bool(REG_READ(USB_SERIAL_JTAG_CONF0_REG)&USB_SERIAL_JTAG_USB_PAD_ENABLE)));
     touch_bus=Wire.begin(19,20,100000);
     if(!touch_bus){Serial.println("GT911 | I2C begin FAIL");return false;}
     Wire.setTimeOut(20);
+    delay(100);
     for(unsigned attempt=0;attempt<3;++attempt){
         if(touch_probe())return true;
         delay(100);
@@ -244,8 +270,14 @@ bool run_crowpanel(void (*application_frame)(Game&)){
     artwork=static_cast<uint16_t*>(heap_caps_malloc(BYTES,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
     pixels=static_cast<uint8_t*>(heap_caps_malloc(BYTES,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
     if(!artwork||!pixels){Serial.println("CrowPanel frame allocation | FAIL");return false;}
-    if(!lcd_init()||!color_test())return false;
+    // Probe before DMA starts to distinguish electrical from scanout-related failures.
+    Serial.println("GT911 | pre-LCD probe");
     if(!touch_init())Serial.println("GT911 | not detected; retrying in background");
+    if(!lcd_init()||!color_test())return false;
+    if(touch_bus){
+        Serial.println("GT911 | post-LCD probe");
+        touch_probe();
+    }
     display.reset(new(std::nothrow) Native565Framebuffer(W,H,artwork,pixels));
     if(!display)return false;
     game.reset(new(std::nothrow) Game(*display,contacts));
