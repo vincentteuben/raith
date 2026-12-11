@@ -1,0 +1,217 @@
+#include "crowpanel.h"
+#include "native565_framebuffer.h"
+#include "crowpanel_touch.h"
+#include "raith_kernel.h"
+#include "target/esp32s3/bootloader.h"
+#include "crowpanel_raith_image.h"
+#include <Arduino.h>
+#include <Wire.h>
+#include <esp_heap_caps.h>
+#include <esp_timer.h>
+#include <esp_lcd_panel_rgb.h>
+#include <esp_lcd_panel_ops.h>
+#include <new>
+#include <memory>
+
+namespace {
+constexpr int W=800,H=480;
+constexpr size_t COUNT=size_t(W)*H,BYTES=COUNT*2;
+constexpr uint32_t image_address=2048,slot_size=1024;
+static_assert(sizeof(crowpanel_raith_image)<=slot_size,"RAITH image exceeds reserved storage slot");
+esp_lcd_panel_handle_t panel=nullptr;
+uint16_t* artwork=nullptr;
+uint8_t* pixels=nullptr;
+Contacts contacts;
+uint8_t touch_addr=0;
+uint32_t last_touch_ok=0,last_touch_log=0;
+unsigned last_count=0;
+std::unique_ptr<Native565Framebuffer> display;
+std::unique_ptr<raith::Game> game;
+void (*app_frame)(raith::Game&)=nullptr;
+uint64_t last=0,render_us=0,present_us=0;
+unsigned frames=0;
+bool first=true;
+
+bool check(esp_err_t err,const char* operation){
+    if(err==ESP_OK)return true;
+    Serial.printf("%s | FAIL | %s\n",operation,esp_err_to_name(err));
+    return false;
+}
+
+bool present_native(const uint16_t* frame){
+    // ESP-IDF 4.4 copies into its own DMA scanout buffer. RGB565 native words.
+    return check(esp_lcd_panel_draw_bitmap(panel,0,0,W,H,frame),"LCD present");
+}
+
+bool lcd_init(){
+    pinMode(2,OUTPUT);digitalWrite(2,LOW);
+    // GPIO38 is the display-enable line on CrowPanel revisions that use it.
+    pinMode(38,OUTPUT);digitalWrite(38,HIGH);
+    esp_lcd_rgb_panel_config_t c{};
+    c.clk_src=LCD_CLK_SRC_PLL160M;
+    c.data_width=16;
+    c.sram_trans_align=64;
+    c.psram_trans_align=64;
+    c.hsync_gpio_num=39;c.vsync_gpio_num=41;
+    c.de_gpio_num=40;c.pclk_gpio_num=0;c.disp_gpio_num=-1;
+    const int data[]={8,3,46,9,1,5,6,7,15,16,4,45,48,47,21,14};
+    for(unsigned i=0;i<16;++i)c.data_gpio_nums[i]=data[i];
+    c.flags.fb_in_psram=1;
+    c.timings.pclk_hz=10000000;
+    c.timings.h_res=W;c.timings.v_res=H;
+    c.timings.hsync_front_porch=8;c.timings.hsync_pulse_width=4;c.timings.hsync_back_porch=43;
+    c.timings.vsync_front_porch=8;c.timings.vsync_pulse_width=4;c.timings.vsync_back_porch=12;
+    c.timings.flags.pclk_active_neg=1;
+    if(!check(esp_lcd_new_rgb_panel(&c,&panel),"LCD create") ||
+       !check(esp_lcd_panel_reset(panel),"LCD reset") ||
+       !check(esp_lcd_panel_init(panel),"LCD init"))return false;
+    digitalWrite(2,HIGH);
+    Serial.println("LCD RGB565 | 800x480 | 10 MHz | initialized");
+    return true;
+}
+
+bool color_test(){
+    const uint16_t colors[]={0xf800,0x07e0,0x001f,0xffff,0x0000};
+    for(unsigned x=0;x<W;++x){
+        const auto color=colors[x*5/W];
+        for(unsigned y=0;y<H;++y)artwork[y*W+x]=color;
+    }
+    if(!present_native(artwork))return false;
+    Serial.println("LCD | RGB / white / black bars submitted; inspect panel");
+    delay(1800);
+    return true;
+}
+
+
+bool read_reg(uint16_t reg,uint8_t* data,size_t n){
+    Wire.beginTransmission(touch_addr);
+    Wire.write(uint8_t(reg>>8));Wire.write(uint8_t(reg));
+    if(Wire.endTransmission(false)!=0)return false;
+    if(Wire.requestFrom(touch_addr,n)!=n){
+        while(Wire.available())Wire.read();
+        return false;
+    }
+    for(size_t i=0;i<n;++i)data[i]=uint8_t(Wire.read());
+    return true;
+}
+bool clear_status(){
+    Wire.beginTransmission(touch_addr);
+    Wire.write(uint8_t(0x81));Wire.write(uint8_t(0x4e));Wire.write(uint8_t(0));
+    return Wire.endTransmission()==0;
+}
+bool touch_init(){
+    if(!Wire.begin(19,20,400000))return false;
+    Wire.setTimeOut(20);
+    for(uint8_t addr:{uint8_t(0x5d),uint8_t(0x14)}){
+        touch_addr=addr;
+        uint8_t id[4]{};
+        if(read_reg(0x8140,id,sizeof id)&&id[0]=='9'&&id[1]=='1'&&id[2]=='1'){
+            Serial.printf("GT911 | address 0x%02X | product %.4s | GPIO19/20 | XY reversed\n",unsigned(addr),reinterpret_cast<char*>(id));
+            last_touch_ok=millis();return true;
+        }
+    }
+    touch_addr=0;return false;
+}
+void touch_poll(){
+    if(!touch_addr)return;
+    const uint32_t now=millis();
+    uint8_t status=0;
+    bool ok=read_reg(0x814e,&status,1);
+    if(ok&&(status&0x80u)){
+        const unsigned n=status&15u;
+        uint8_t data[CrowPanelTouch::max_points*8]{};
+        const bool got=n<=CrowPanelTouch::max_points&&(!n||read_reg(0x814f,data,n*8));
+        const bool ack=clear_status();
+        ok=got&&ack&&CrowPanelTouch::decode(contacts,data,n);
+    }
+    if(ok)last_touch_ok=now;
+    else if(now-last_touch_ok>200)contacts.reset();
+    Touch::Contact active[10]{};
+    const unsigned n=contacts.get(active,10);
+    if(n!=last_count||(n&&now-last_touch_log>=100)){
+        Serial.printf("TOUCH | %u",n);
+        for(unsigned i=0;i<n;++i)Serial.printf(" | id=%u x=%d y=%d",unsigned(active[i].id),active[i].x,active[i].y);
+        Serial.println();last_count=n;last_touch_log=now;
+    }
+}
+int32_t render(void*,uint16_t* dst,uint32_t w,uint32_t h){
+    if(w!=W||h!=H||dst!=artwork)return -1;
+    const int64_t a=esp_timer_get_time();
+    touch_poll();
+    app_frame(*game);
+#ifdef RAITH_CROWPANEL_TOUCH_DIAGNOSTIC
+    Touch::Contact active[10]{};
+    unsigned n=contacts.get(active,10);
+    for(unsigned i=0;i<n;++i){
+        display->fill_rect(active[i].x-10,active[i].y-2,21,5,0xf800);
+        display->fill_rect(active[i].x-2,active[i].y-10,5,21,0xf800);
+    }
+#endif
+    render_us+=esp_timer_get_time()-a;
+    return 1;
+}
+int32_t present(void*,const uint8_t* src,uint32_t w,uint32_t h){
+    if(w!=W||h!=H||src!=pixels)return -1;
+    const uint64_t a=uint64_t(esp_timer_get_time());
+    if(first){
+        for(size_t i=0;i<COUNT;++i)
+            if((uint16_t(src[2*i])<<8|src[2*i+1])!=artwork[i]){
+                Serial.println("RAITH RGB565 contract | FAIL");return -2;
+            }
+        Serial.println("RAITH RGB565 contract | PASS | 384000 pixels");
+    }
+    if(!present_native(artwork))return -3;
+    if(first){
+        unsigned lit=0;
+        for(size_t i=0;i<COUNT;++i)if(artwork[i])++lit;
+        Serial.printf("RAITH first application frame submitted | %u nonblack pixels\n",lit);
+        first=false;
+    }
+    const uint64_t now=uint64_t(esp_timer_get_time());
+    present_us+=now-a;++frames;
+    if(now-last>=1000000){
+        Serial.printf("RAITH | %.2f FPS | app+touch %.2f ms | present %.2f ms | PSRAM free %u KiB\n",
+            frames*1e6/double(now-last),render_us/1000.0/frames,present_us/1000.0/frames,
+            unsigned(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)/1024));
+        last=now;frames=0;render_us=present_us=0;
+    }
+    delay(1);return 0;
+}
+bool boot(){
+    RaithKernelContext ctx{1,W,H,pixels,uint32_t(BYTES),artwork,uint32_t(COUNT),nullptr,render,present};
+    Esp32S3Bootloader loader(&ctx);
+    if(loader.capacity()<image_address+slot_size)return false;
+    unsigned writes=0;
+    for(size_t i=0;i<sizeof(crowpanel_raith_image);++i){
+        uint8_t old=0;
+        if(!loader.read(image_address+i,&old))return false;
+        if(old!=crowpanel_raith_image[i]){
+            if(!loader.write(image_address+i,crowpanel_raith_image[i]))return false;
+            ++writes;
+        }
+        if((i%16)==15)delay(1);
+    }
+    Serial.printf("ATUM | RAITH image %u bytes | NVS changes %u | booting\n",unsigned(sizeof(crowpanel_raith_image)),writes);
+    last=uint64_t(esp_timer_get_time());
+    int32_t result=-99;
+    const bool ok=loader.boot(image_address,&result);
+    Serial.printf("RAITH kernel returned | %d | %s\n",int(result),ok?"OK":"FAIL");
+    return ok&&result==0;
+}
+}
+namespace raith {
+bool run_crowpanel(void (*application_frame)(Game&)){
+    if(!application_frame||!psramFound()){Serial.println("CrowPanel PSRAM/application | FAIL");return false;}
+    artwork=static_cast<uint16_t*>(heap_caps_malloc(BYTES,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
+    pixels=static_cast<uint8_t*>(heap_caps_malloc(BYTES,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
+    if(!artwork||!pixels){Serial.println("CrowPanel frame allocation | FAIL");return false;}
+    if(!lcd_init()||!color_test())return false;
+    if(!touch_init())Serial.println("GT911 | not detected; display-only mode");
+    display.reset(new(std::nothrow) Native565Framebuffer(W,H,artwork,pixels));
+    if(!display)return false;
+    game.reset(new(std::nothrow) Game(*display,contacts));
+    if(!game)return false;
+    app_frame=application_frame;
+    return boot();
+}
+}

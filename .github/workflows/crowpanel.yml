@@ -1,0 +1,29 @@
+name: RAITH CrowPanel ESP32-S3
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  crowpanel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install platformio
+      - run: pio test -e test_native
+      - run: pio test -e test_game
+      - run: pio run -e crowpanel
+      - run: pio run -e crowpanel_touch
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raith-crowpanel
+          include-hidden-files: true
+          path: |
+            .pio/build/crowpanel/firmware.bin
+            .pio/build/crowpanel/bootloader.bin
+            .pio/build/crowpanel/partitions.bin
+            .pio/build/crowpanel/raith.img
+          if-no-files-found: error

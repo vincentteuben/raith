@@ -117,3 +117,42 @@ WASM kernel using the actual RAITH Framebuffer. It accepts a render callback,
 exports its own frame and pixels API, and is suitable for the iPad/LLM host.
 The ATUM kernel workflow verifies independent loading, real framebuffer pixels
 and corrupt image rejection. Existing RAITH applications remain compatible.
+
+
+## CrowPanel ESP32-S3 (5-inch DIS07050H V2.0)
+
+```sh
+pio run -e crowpanel -t upload
+pio device monitor -e crowpanel
+```
+
+Uses the exact same `src/application.cpp` Hello World starter and Game API
+as Linux, with no change to application code. RGB565 panel configuration
+copied from hardware-accepted [Demo commit 2329042](https://github.com/vincentteuben/Demo/commit/2329042120dbb1aae5d98a72f73c30f2451c6cad):
+800x480, 10 MHz, ESP-IDF 4.4 single DMA scanout buffer. RGB/white/black
+bars appear first. The accepted ATUM backend is pinned at
+[4892f7f](https://github.com/vincentteuben/atum/commit/4892f7fa0c927e933148eaf86b6be623a5d367bf);
+its source and public interface are unchanged. Frozen reference branches:
+[ATUM](https://github.com/vincentteuben/atum/tree/accepted/crowpanel-burner)
+and [Demo](https://github.com/vincentteuben/Demo/tree/accepted/crowpanel-spectacle).
+Demo baseline: 4.27 application FPS and visually stable.
+
+The real `kernel/flat.cpp` is independently compiled into a Xtensa BOOT
+image and stored at NVS logical addresses 2048–3071 (separate from the
+accepted BURNER test and Demo images). ATUM boots it and passes the existing
+opaque context; RAITH owns the frame loop. Application code remains a
+firmware callback. Native RGB565 artwork words are presented directly
+(first frame compares every word with RAITH's big-endian output).
+`Native565Framebuffer::pixels()` preserves the Display byte-order contract.
+No direct writes into the LCD DMA buffer.
+
+GT911 uses I2C SDA19/SCL20, no interrupt/reset pins, both standard addresses
+probed, five contacts, and Elecrow V2.0 reversed X and Y mapping.
+Touch absence is reported and Hello World still runs. Observe serial
+`TOUCH | ... x=... y=...` for down/move/release. For visual validation
+use `pio run -e crowpanel_touch -t upload` (same app with red host
+crosshair overlays at active touches); verify all four corners, multi-touch
+and release on the physical panel. Raw-coordinate decode and RGB565
+snapshot/clipping have native unit tests. CI builds both hardware variants;
+actual LCD output, touch orientation and FPS require physical acceptance.
+No arcade changes in this step.

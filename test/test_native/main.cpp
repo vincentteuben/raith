@@ -1,5 +1,7 @@
 #include <unity.h>
 #include "raith.h"
+#include "native565_framebuffer.h"
+#include "crowpanel_touch.h"
 
 static uint8_t bytes[8*6*2];
 static Framebuffer fb(8,6,bytes);
@@ -37,4 +39,44 @@ static void contacts(){
     TEST_ASSERT_EQUAL(4,c[0].x);
     t.update(1,0,0,false);TEST_ASSERT_EQUAL(0,t.get(c,2));
 }
-int main(){UNITY_BEGIN();RUN_TEST(pixel);RUN_TEST(fill);RUN_TEST(blit);RUN_TEST(contacts);return UNITY_END();}
+
+static void native_words(){
+    uint16_t words[48]{};
+    uint8_t snapshot[96]{};
+    Native565Framebuffer target(8,6,words,snapshot);
+    target.clear(0x1234);
+    target.fill_span(-2,1,4,0xffff);
+    target.fill_span(7,5,20,0xf800);
+    target.fill_span(-20,0,2,0);
+    target.set_pixel(2,3,0x07e0);
+    TEST_ASSERT_EQUAL_HEX16(0x07e0,words[26]);
+    TEST_ASSERT_EQUAL_HEX16(0xffff,target.get_pixel(1,1));
+    TEST_ASSERT_EQUAL_HEX16(0x1234,target.get_pixel(2,1));
+    TEST_ASSERT_EQUAL_HEX16(0xf800,target.get_pixel(7,5));
+    TEST_ASSERT_EQUAL(0,target.get_pixel(-1,0));
+    const auto* p=static_cast<const uint8_t*>(target.pixels());
+    TEST_ASSERT_EQUAL_HEX8(0x07,p[52]);
+    TEST_ASSERT_EQUAL_HEX8(0xe0,p[53]);
+    TEST_ASSERT_EQUAL_HEX8(0xf8,p[94]);
+    TEST_ASSERT_EQUAL_HEX8(0x00,p[95]);
+}
+static void gt911_report(){
+    Contacts t;Touch::Contact c[5]{};
+    const uint8_t report[]={1,0x20,0x03,0xe0,0x01,0,0,0,
+                            2,0,0,0,0,0,0,0};
+    TEST_ASSERT_TRUE(CrowPanelTouch::decode(t,report,2));
+    TEST_ASSERT_EQUAL(2,t.get(c,5));
+    TEST_ASSERT_EQUAL(1,c[0].id);
+    TEST_ASSERT_EQUAL(0,c[0].x);
+    TEST_ASSERT_EQUAL(0,c[0].y);
+    TEST_ASSERT_EQUAL(799,c[1].x);
+    TEST_ASSERT_EQUAL(479,c[1].y);
+    TEST_ASSERT_FALSE(CrowPanelTouch::decode(t,report,6));
+    TEST_ASSERT_EQUAL(2,t.get(c,5));
+    const uint8_t bad[]={3,0xff,0xff,0,0,0,0,0};
+    TEST_ASSERT_FALSE(CrowPanelTouch::decode(t,bad,1));
+    TEST_ASSERT_EQUAL(2,t.get(c,5));
+    TEST_ASSERT_TRUE(CrowPanelTouch::decode(t,nullptr,0));
+    TEST_ASSERT_EQUAL(0,t.get(c,5));
+}
+int main(){UNITY_BEGIN();RUN_TEST(pixel);RUN_TEST(fill);RUN_TEST(blit);RUN_TEST(contacts);RUN_TEST(native_words);RUN_TEST(gt911_report);return UNITY_END();}
