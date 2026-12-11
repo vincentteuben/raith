@@ -156,3 +156,22 @@ and release on the physical panel. Raw-coordinate decode and RGB565
 snapshot/clipping have native unit tests. CI builds both hardware variants;
 actual LCD output, touch orientation and FPS require physical acceptance.
 No arcade changes in this step.
+
+### Isolated CrowPanel I2C diagnostic
+
+```sh
+pio run -e crowpanel_i2c -t upload
+pio device monitor -e crowpanel_i2c
+```
+
+This separate firmware does not start the LCD, PSRAM, ATUM or RAITH, does
+not alter the GT911 configuration, and does not change eFuses. It uses
+the V2.0 schematic's GPIO19 SDA / GPIO20 SCL, releases the native USB
+pads at runtime, and scans all non-reserved 7-bit addresses (0x08–0x77)
+at 100, 50 and 400 kHz. ACK results include both 7-bit and 8-bit address
+notation. It also reads the GT911 product ID at 0x5D and 0x14 using both
+STOP and repeated-start transactions regardless of the address-probe
+result. A register-address write is used only to select the read register.
+The display is not initialized. Scan output repeats automatically;
+the hardware must be tested using the UART0 bridge. Restore the normal
+firmware with the crowpanel or crowpanel_touch environment.

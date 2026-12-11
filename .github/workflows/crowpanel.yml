@@ -17,6 +17,7 @@ jobs:
       - run: pio test -e test_game
       - run: pio run -e crowpanel
       - run: pio run -e crowpanel_touch
+      - run: pio run -e crowpanel_i2c
       - uses: actions/upload-artifact@v4
         with:
           name: raith-crowpanel
