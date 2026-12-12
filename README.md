@@ -180,3 +180,16 @@ result. A register-address write is used only to select the read register.
 The display is not initialized. Scan output repeats automatically;
 the hardware must be tested using the UART0 bridge. Restore the normal
 firmware with the crowpanel or crowpanel_touch environment.
+
+
+## Cardputer ADV K132-ADV (experimental)
+`pio run -e cardputer_adv -t upload` then `pio device monitor -e cardputer_adv`.
+Use the accepted ATUM-ports G0 procedure; back up firmware/data before upload.
+No flash erase. The pinned Cardputer ATUM adapter retains its namespace;
+RAITH uses logical addresses 2048–3071, away from the BURNER test.
+The independent flat RAITH kernel renders one original KEHMRA SVG crown frame
+through a native RGB565 surface and verifies every converted pixel before LCD
+submission. Two 64,800-byte internal buffers, no PSRAM. Cold reboot should show
+zero NVS writes. PASS does not verify physical panel readback. Keyboard and
+general application integration are not yet in scope. Build and hardware
+acceptance pending.
