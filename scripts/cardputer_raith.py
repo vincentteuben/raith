@@ -1,7 +1,7 @@
 """Fetch accepted ATUM; build the local RAITH kernel for Xtensa."""
 Import("env")
 from pathlib import Path
-import re, struct, subprocess, zlib
+import re, struct, subprocess, zlib, sys
 project=Path(env.subst("$PROJECT_DIR"))
 root=project/".pio"/"cardputer-deps"
 root.mkdir(parents=True,exist_ok=True)
@@ -58,5 +58,6 @@ if not 0<len(payload)<=1004 or offset%4 or offset>=len(payload):
 image=struct.pack("<4sHHIII",b"BOOT",2,5,len(payload),offset,zlib.crc32(payload))+payload
 (build/"raith.img").write_bytes(image)
 (build/"cardputer_raith_image.h").write_text("#pragma once\n#include <stdint.h>\nstatic const uint8_t cardputer_raith_image[]={"+",".join("0x%02x"%b for b in image)+"};\n")
+subprocess.check_call([sys.executable, str(project/"llm/crown-micro/prepare.py"), str(project/".pio/game-deps"), str(build)])
 env.Append(CPPPATH=[str(build)])
 print("RAITH image:",len(image),"bytes; entry",offset,"CRC32",hex(zlib.crc32(payload)))

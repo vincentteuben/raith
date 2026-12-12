@@ -10,7 +10,7 @@
 #include "kehmra.h"
 #undef Display
 
-#include "cardputer_crown_svg.h"
+
 
 namespace
 {
@@ -51,6 +51,20 @@ namespace
         const void* pixels() const override { return nullptr; }
     };
 
+    struct P{float x,y;};
+    KehmraStatus draw(Kehmra& k){
+        k.begin_path();k.reset_view_box();k.view_box(0,0,122.50537f,122.5051f);
+        // Original SVG group matrix composed with the outer translation.
+        constexpr float a=.37016786f,b=.37016786f,c=-.37016786f,d=.37016786f;
+        constexpr float e=168.81358f-34.481243f,f=-46.441236f-43.306101f;
+        auto point=[&](float x,float y){return P{a*x+c*y+e,b*x+d*y+f};};
+        auto move=[&](float x,float y){auto p=point(x,y);k.move_to(p.x,p.y);};
+        auto cubic=[&](float x,float y,float a,float b,float X,float Y){auto p=point(x,y),q=point(a,b),r=point(X,Y);k.cubic_to(p.x,p.y,q.x,q.y,r.x,r.y);};
+        auto ellipse=[&](float x,float y,float r,uint32_t color){auto p=point(x,y);float scale=float(__builtin_sqrt(double(a)*a+double(b)*b));k.ellipse(p.x,p.y,r*scale,r*scale,KehmraPaint{color});};
+    #include "crown_commands.inc"
+        k.reset_view_box();return k.status();
+    }
+
     int32_t render(void*, uint16_t* dst, uint32_t w, uint32_t h)
     {
         if (dst != artwork || w != W || h != H) return -1;
@@ -59,8 +73,8 @@ namespace
         CrownSurface surface;
         surface.clear(0xffffffff);
         Kehmra renderer(surface);
-        const auto status = renderer.render_svg(cardputer_crown_svg, sizeof(cardputer_crown_svg) - 1);
-        Serial.printf("KEHMRA SVG | status %d | heap %u\n", int(status), unsigned(ESP.getFreeHeap()));
+        const auto status = draw(renderer);
+        Serial.printf("KEHMRA COMMANDS | status %d | heap %u\n", int(status), unsigned(ESP.getFreeHeap()));
         if (status != KehmraStatus::ok) return -2;
         return 1;
     }
