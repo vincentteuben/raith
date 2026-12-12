@@ -55,11 +55,13 @@ namespace
     {
         if (dst != artwork || w != W || h != H) return -1;
         if (shown) return 0;
+        Serial.printf("RENDER ENTER | heap %u | largest %u\n", unsigned(ESP.getFreeHeap()), unsigned(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
         CrownSurface surface;
         surface.clear(0xffffffff);
         Kehmra renderer(surface);
-        if (renderer.render_svg(cardputer_crown_svg, sizeof(cardputer_crown_svg) - 1) != KehmraStatus::ok)
-            return -2;
+        const auto status = renderer.render_svg(cardputer_crown_svg, sizeof(cardputer_crown_svg) - 1);
+        Serial.printf("KEHMRA SVG | status %d | heap %u\n", int(status), unsigned(ESP.getFreeHeap()));
+        if (status != KehmraStatus::ok) return -2;
         return 1;
     }
 
@@ -72,6 +74,7 @@ namespace
             if ((uint16_t(src[2*i]) << 8 | src[2*i+1]) != artwork[i]) return -2;
             if (artwork[i] != 0xffff) ++nonwhite;
         }
+        Serial.printf("PRESENT | nonwhite %u / %u\n", nonwhite, unsigned(COUNT));
         if (!nonwhite || nonwhite == COUNT) return -3;
         lcd.drawRGBBitmap(0, 0, artwork, W, H);
         shown = true;
@@ -104,7 +107,10 @@ namespace
         }
         Serial.printf("ATUM | RAITH | %u NVS writes\n", writes);
         int32_t result = -99;
-        return loader.boot(SLOT, &result) && result == 0 && shown;
+        Serial.printf("ATUM BOOT ENTER | heap %u | exec largest %u\n", unsigned(ESP.getFreeHeap()), unsigned(heap_caps_get_largest_free_block(MALLOC_CAP_EXEC | MALLOC_CAP_INTERNAL | MALLOC_CAP_32BIT)));
+        const bool ok = loader.boot(SLOT, &result);
+        Serial.printf("ATUM BOOT RETURN | ok %u | kernel %d | shown %u\n", unsigned(ok), int(result), unsigned(shown));
+        return ok && result == 0 && shown;
     }
 }
 
