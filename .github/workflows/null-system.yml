@@ -3,7 +3,7 @@ on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
-  null:
+  contract-tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
