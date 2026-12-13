@@ -70,11 +70,14 @@ int main(int argc,char** argv)
         for(size_t i=0;i<samples.size();++i)
             samples[i]=static_cast<int16_t>(int(i%200)-100);
         uint64_t frames=0;
+        // SDL 3.2.0 could corrupt memory converting S16 at non-unity gain.
+        machine.audio.set_volume(70);
         for(unsigned i=0;i<841;++i) {
             assert(machine.poll());
             machine.display.clear(i&1?0xf800:0x001f);
             machine.display.set_pixel(10,10,0x07e0);
             assert(machine.present());
+            if(i%120==0) machine.audio.set_volume((i/120)%2 ? 35 : 70);
             if(i<180 || (i%10)==0)
                 frames+=machine.audio.write(samples.data(),std::min(1024u,machine.audio.available()));
             machine.delay(20);

@@ -2,6 +2,7 @@
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
+pkg-config --atleast-version=3.2.2 sdl3 || { echo "SDL3 >= 3.2.2 required (audio gain fix)" >&2; exit 1; }
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT HUP INT TERM
 git clone -q --no-checkout https://github.com/vincentteuben/PocketOS-Contracts.git "$OUT/contracts"
