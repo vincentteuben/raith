@@ -12,4 +12,4 @@ git -C "$OUT/atum" checkout -q --detach 235cc76ee0e51faa3487a875a4f2c26d9e31c93a
     -Iinclude -I"$OUT/contracts" -I"$OUT/atum/include" $(pkg-config --cflags sdl3) \
     tests-linux/acceptance.cpp "$OUT/atum/src/target/posix/bootloader.cpp" \
     $(pkg-config --libs sdl3) -o "$OUT/acceptance"
-SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$OUT/acceptance" "$OUT/boot.bin" "$OUT/guest.rfs" </dev/null
+SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy "$OUT/acceptance" "$OUT/boot.bin" "$OUT/guest.rfs" </dev/null

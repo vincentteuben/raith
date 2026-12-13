@@ -19,3 +19,7 @@ Install SDL3 development libraries (the CI pins SDL 3.2.0) and run
 `sh scripts/test_linux.sh`. This compiles and runs the hosted smoke suite using
 SDL dummy video/audio; physical peripherals and long-run behavior are not tested.
 No release qualification is implied.
+
+The hosted test requires the SDL3 dummy audio device, checks injected keyboard and
+mouse/touch release on focus loss, guest path validation, rename/remove, reopening
+persistent data, and malformed guest image rejection. No silent audio skip.
