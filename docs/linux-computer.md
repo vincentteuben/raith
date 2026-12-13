@@ -23,3 +23,9 @@ No release qualification is implied.
 The hosted test requires the SDL3 dummy audio device, checks injected keyboard and
 mouse/touch release on focus loss, guest path validation, rename/remove, reopening
 persistent data, and malformed guest image rejection. No silent audio skip.
+
+The hosted regression additionally runs two 841-frame sessions with sustained
+PCM playback, actual presentation and teardown, using both GCC and Clang at
+-O2. RAITH_TRACE_TEARDOWN=1 logs each SDL resource-release boundary. The
+stress test is a diagnostic reproduction candidate, not a confirmed fix for
+PocketOS integration heap corruption.

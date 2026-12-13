@@ -61,6 +61,30 @@ int main(int argc,char** argv)
         assert(n==6&&!std::strcmp(data,"RAITH"));
         assert(machine.system.request==raith::null_target::NullSystem::Request::None);
     }
+    // Exercise the long-lived hosted computer without PocketOS or its adapter.
+    // Preserve RGB565 presentation, PCM backpressure and actual device teardown.
+    for(unsigned session=0;session<2;++session) {
+        raith::linux_target::Computer machine(boot,argv[2]);
+        assert(machine.audio.ready());
+        std::array<int16_t,8192> samples{};
+        for(size_t i=0;i<samples.size();++i)
+            samples[i]=static_cast<int16_t>(int(i%200)-100);
+        uint64_t frames=0;
+        for(unsigned i=0;i<841;++i) {
+            assert(machine.poll());
+            machine.display.clear(i&1?0xf800:0x001f);
+            machine.display.set_pixel(10,10,0x07e0);
+            assert(machine.present());
+            if(i<180 || (i%10)==0)
+                frames+=machine.audio.write(samples.data(),std::min(1024u,machine.audio.available()));
+            machine.delay(20);
+        }
+        assert(frames>10000);
+        machine.system.reset();
+        assert(!machine.poll());
+        std::fprintf(stderr,"STRESS | session %u | 841 presents | %llu PCM frames | teardown\n",
+                     session+1,static_cast<unsigned long long>(frames));
+    }
     const std::string bad=std::string(argv[2])+".bad";
     { std::ofstream out(bad,std::ios::binary);out<<"RFS1"; }
     bool rejected=false;

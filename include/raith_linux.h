@@ -5,6 +5,7 @@
 #include <poll.h>
 #include <ctime>
 #include <cstdio>
+#include <cstdlib>
 #include <stdexcept>
 
 namespace raith::linux_target {
@@ -102,13 +103,26 @@ class Computer
     std::map<std::pair<SDL_TouchID,SDL_FingerID>,uint32_t> fingers;
     uint32_t next_finger=1;
 
+    static void teardown_trace(const char* stage) {
+        if(std::getenv("RAITH_TRACE_TEARDOWN")) {
+            std::fprintf(stderr,"RAITH TEARDOWN | %s\n",stage);
+            std::fflush(stderr);
+        }
+    }
     void cleanup() {
+        teardown_trace("audio");
         audio.close();
+        teardown_trace("gamepad");
         if(controller) SDL_CloseGamepad(controller);
+        teardown_trace("texture");
         if(texture) SDL_DestroyTexture(texture);
+        teardown_trace("renderer");
         if(renderer) SDL_DestroyRenderer(renderer);
+        teardown_trace("window");
         if(window) SDL_DestroyWindow(window);
+        teardown_trace("SDL_Quit");
         SDL_Quit();
+        teardown_trace("SDL complete; C++ members next");
     }
     static int pixel(float p,int extent) { return std::clamp(static_cast<int>(p),0,extent-1); }
     void gamepad_update() {

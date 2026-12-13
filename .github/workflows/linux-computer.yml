@@ -5,7 +5,11 @@ permissions:
 jobs:
   hosted:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        cxx: [clang++, g++]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -20,3 +24,5 @@ jobs:
           sudo ldconfig
       - run: sh scripts/test_null.sh
       - run: sh scripts/test_linux.sh
+        env:
+          CXX: ${{ matrix.cxx }}
