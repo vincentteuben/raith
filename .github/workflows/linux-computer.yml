@@ -1,0 +1,22 @@
+name: RAITH Linux computer
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  hosted:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: libsdl-org/SDL
+          ref: release-3.2.0
+          path: sdl
+      - run: |
+          cmake -S sdl -B /tmp/sdl-build -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_UNIX_CONSOLE_BUILD=ON
+          cmake --build /tmp/sdl-build --parallel 2
+          sudo cmake --install /tmp/sdl-build
+          sudo ldconfig
+      - run: sh scripts/test_null.sh
+      - run: sh scripts/test_linux.sh
