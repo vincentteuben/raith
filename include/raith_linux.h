@@ -239,6 +239,8 @@ public:
         timer.advance(us);anchor+=us*1000;
     }
     void delay(uint32_t ms) { SDL_Delay(ms);sync_time(); }
+    bool fullscreen() const { return (SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN)!=0; }
+    bool toggle_fullscreen() { return SDL_SetWindowFullscreen(window,!fullscreen()); }
     bool poll() {
         sync_time();
         SDL_Event e;
@@ -250,9 +252,9 @@ public:
             if(e.type==SDL_EVENT_QUIT||e.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED) running=false;
             if(e.type==SDL_EVENT_WINDOW_FOCUS_LOST) { keyboard.release();touch.reset();fingers.clear();mouse.state.buttons=0; }
             if(e.type==SDL_EVENT_KEY_DOWN||e.type==SDL_EVENT_KEY_UP) {
-                if(e.key.scancode==SDL_SCANCODE_F11) {
+                if(e.key.scancode==SDL_SCANCODE_F10) {
                     if(e.type==SDL_EVENT_KEY_DOWN&&!e.key.repeat) {
-                        if(!SDL_SetWindowFullscreen(window,(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN)==0))
+                        if(!toggle_fullscreen())
                             std::fprintf(stderr,"RAITH fullscreen: %s\n",SDL_GetError());
                     }
                     continue;
