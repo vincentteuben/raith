@@ -2,7 +2,11 @@
 #include "raith_null.h"
 #include "raith_linux_storage.h"
 #include <SDL3/SDL.h>
+#ifdef _WIN32
+#include <conio.h>
+#else
 #include <poll.h>
+#endif
 #include <ctime>
 #include <cstdio>
 #include <cstdlib>
@@ -153,6 +157,16 @@ class Computer
     }
     void console_update() {
         uint8_t bytes[256];
+#ifdef _WIN32
+        if(stdin_open && console.input.free() && _kbhit()) {
+            int ch=_getch();
+            if(ch==0 || ch==224) { (void)_getch(); }
+            else {
+                uint8_t c=static_cast<uint8_t>(ch=='\r'?'\n':ch);
+                console.input.push(&c,1);
+            }
+        }
+#else
         pollfd p{STDIN_FILENO,POLLIN,0};
         if(stdin_open&&console.input.free()&&::poll(&p,1,0)>0) {
             auto n=::read(STDIN_FILENO,bytes,std::min(sizeof bytes,console.input.free()));
@@ -160,6 +174,7 @@ class Computer
             else if(n==0) stdin_open=false;
             else if(errno!=EINTR&&errno!=EAGAIN) stdin_open=false;
         }
+#endif
         while(auto n=console.output.pop(bytes,sizeof bytes)) std::fwrite(bytes,1,n,stdout);
         std::fflush(stdout);
     }
@@ -205,7 +220,12 @@ public:
         anchor=SDL_GetTicksNS();
         const auto now=std::time(nullptr);
         std::tm utc{};
-        if(gmtime_r(&now,&utc)) clock.set({{static_cast<uint16_t>(utc.tm_year+1900),static_cast<uint8_t>(utc.tm_mon+1),static_cast<uint8_t>(utc.tm_mday)},
+#ifdef _WIN32
+        const bool utc_ok=gmtime_s(&utc,&now)==0;
+#else
+        const bool utc_ok=gmtime_r(&now,&utc)!=nullptr;
+#endif
+        if(utc_ok) clock.set({{static_cast<uint16_t>(utc.tm_year+1900),static_cast<uint8_t>(utc.tm_mon+1),static_cast<uint8_t>(utc.tm_mday)},
                                            {static_cast<uint8_t>(utc.tm_hour),static_cast<uint8_t>(utc.tm_min),static_cast<uint8_t>(utc.tm_sec)}});
     }
     ~Computer() { if(initialized) cleanup(); }

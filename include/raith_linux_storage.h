@@ -4,7 +4,15 @@
 #include <cstdio>
 #include <fstream>
 #include <stdexcept>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
 #include <unistd.h>
+#endif
+#include <filesystem>
 
 namespace raith::linux_target {
 
@@ -62,6 +70,24 @@ class ImageFilesystem final : public Filesystem
             bytes.resize(offset+size);
             if(next.read(name.c_str(),bytes.data()+offset,size,size)!=Result::Ok) return false;
         }
+#ifdef _WIN32
+        const auto temp=path+".tmp";
+        HANDLE file=CreateFileA(temp.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
+        if(file==INVALID_HANDLE_VALUE) return false;
+        size_t offset=0;
+        bool ok=true;
+        while(offset<bytes.size()) {
+            DWORD written=0;
+            DWORD count=static_cast<DWORD>(std::min<size_t>(bytes.size()-offset,65536));
+            if(!WriteFile(file,bytes.data()+offset,count,&written,nullptr)||!written) {ok=false;break;}
+            offset+=written;
+        }
+        if(ok&&!FlushFileBuffers(file)) ok=false;
+        if(!CloseHandle(file)) ok=false;
+        if(ok&&!MoveFileExA(temp.c_str(),path.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)) ok=false;
+        if(!ok) DeleteFileA(temp.c_str());
+        return ok;
+#else
         std::string temp=path+".tmp.XXXXXX";
         std::vector<char> filename(temp.begin(),temp.end());
         filename.push_back(0);
@@ -80,6 +106,7 @@ class ImageFilesystem final : public Filesystem
         if(ok&&::rename(filename.data(),path.c_str())!=0) ok=false;
         if(!ok) ::unlink(filename.data());
         return ok;
+#endif
     }
 
     template<class Change> Result mutate(Change change)
@@ -95,10 +122,10 @@ class ImageFilesystem final : public Filesystem
 public:
     explicit ImageFilesystem(std::string image):path(std::move(image))
     {
-        if(::access(path.c_str(),F_OK)!=0) {
-            if(errno==ENOENT) return;
-            throw std::runtime_error("cannot access storage image");
-        }
+        std::error_code ec;
+        const bool exists=std::filesystem::exists(path,ec);
+        if(ec) throw std::runtime_error("cannot access storage image");
+        if(!exists) return;
         std::ifstream in(path,std::ios::binary);
         char magic[4]{};
         if(!in.read(magic,4)||std::memcmp(magic,"RFS1",4)) throw std::runtime_error("invalid storage image");
