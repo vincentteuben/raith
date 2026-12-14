@@ -250,6 +250,13 @@ public:
             if(e.type==SDL_EVENT_QUIT||e.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED) running=false;
             if(e.type==SDL_EVENT_WINDOW_FOCUS_LOST) { keyboard.release();touch.reset();fingers.clear();mouse.state.buttons=0; }
             if(e.type==SDL_EVENT_KEY_DOWN||e.type==SDL_EVENT_KEY_UP) {
+                if(e.key.scancode==SDL_SCANCODE_F11) {
+                    if(e.type==SDL_EVENT_KEY_DOWN&&!e.key.repeat) {
+                        if(!SDL_SetWindowFullscreen(window,(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN)==0))
+                            std::fprintf(stderr,"RAITH fullscreen: %s\n",SDL_GetError());
+                    }
+                    continue;
+                }
                 keyboard.inject(static_cast<uint16_t>(e.key.scancode),e.type==SDL_EVENT_KEY_DOWN);
             }
             if(e.type==SDL_EVENT_MOUSE_MOTION&&e.motion.which!=SDL_TOUCH_MOUSEID) {
