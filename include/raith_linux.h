@@ -210,10 +210,13 @@ public:
         power.present=accelerometer.present=gyroscope.present=orientation.present=light.present=false;
         mouse.present=false;gamepad.present=false;
         if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_GAMEPAD)) { cleanup();throw std::runtime_error(SDL_GetError()); }
-        window=SDL_CreateWindow("RAITH",W,H,0);
+        window=SDL_CreateWindow("RAITH",W,H,SDL_WINDOW_RESIZABLE);
         renderer=window?SDL_CreateRenderer(window,nullptr):nullptr;
         texture=renderer?SDL_CreateTexture(renderer,SDL_PIXELFORMAT_RGB565,SDL_TEXTUREACCESS_STREAMING,W,H):nullptr;
         if(!texture) { std::string error=SDL_GetError();cleanup();throw std::runtime_error(error); }
+        if(!SDL_SetRenderLogicalPresentation(renderer,W,H,SDL_LOGICAL_PRESENTATION_LETTERBOX)) {
+            std::string error=SDL_GetError();cleanup();throw std::runtime_error(error);
+        }
         SDL_SetRenderVSync(renderer,1);
         initialized=true;
         if(SDL_InitSubSystem(SDL_INIT_AUDIO)) audio.open();
@@ -240,6 +243,10 @@ public:
         sync_time();
         SDL_Event e;
         while(SDL_PollEvent(&e)) {
+            // SDL converts mouse and normalized touch events to logical coordinates.
+            if(e.type==SDL_EVENT_MOUSE_MOTION||e.type==SDL_EVENT_MOUSE_BUTTON_DOWN||e.type==SDL_EVENT_MOUSE_BUTTON_UP||
+               e.type==SDL_EVENT_FINGER_DOWN||e.type==SDL_EVENT_FINGER_MOTION||e.type==SDL_EVENT_FINGER_UP)
+                SDL_ConvertEventToRenderCoordinates(renderer,&e);
             if(e.type==SDL_EVENT_QUIT||e.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED) running=false;
             if(e.type==SDL_EVENT_WINDOW_FOCUS_LOST) { keyboard.release();touch.reset();fingers.clear();mouse.state.buttons=0; }
             if(e.type==SDL_EVENT_KEY_DOWN||e.type==SDL_EVENT_KEY_UP) {
@@ -262,7 +269,7 @@ public:
                 if(e.type==SDL_EVENT_FINGER_DOWN&&it==fingers.end()&&fingers.size()<9)
                     it=fingers.emplace(key,next_finger++).first;
                 if(it!=fingers.end()) {
-                    touch.update(it->second,pixel(e.tfinger.x*W,W),pixel(e.tfinger.y*H,H),e.type!=SDL_EVENT_FINGER_UP);
+                    touch.update(it->second,pixel(e.tfinger.x,W),pixel(e.tfinger.y,H),e.type!=SDL_EVENT_FINGER_UP);
                     if(e.type==SDL_EVENT_FINGER_UP) fingers.erase(it);
                 }
             }
