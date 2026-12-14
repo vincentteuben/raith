@@ -1,5 +1,6 @@
 #pragma once
 #include "raith.h"
+#include "tab5_rotate.h"
 #include <M5Unified.h>
 #include <esp_cache.h>
 #include <driver/ppa.h>
@@ -27,6 +28,13 @@ class Tab5Framebuffer final : public Display {
     uint16_t* data=nullptr;
     uint16_t* scanout=nullptr;
     uint16_t background=0;
+    bool staging_stale=false;
+    void sync_staging(){
+        if(!staging_stale)return;
+        memcpy(data,scanout,Bytes);
+        for(auto& row:tiles)for(auto& t:row){t.initialized=true;t.dirty=false;}
+        staging_stale=false;
+    }
     size_t last_bytes=0;
     unsigned last_tiles=0;
     static int smaller(int a,int b){return a<b?a:b;}
@@ -42,6 +50,7 @@ class Tab5Framebuffer final : public Display {
         t.initialized=true;
     }
     void touch(int x,int y,int w,int h){
+        sync_staging();
         // Logical rectangle mapped to physical portrait tiles.
         int px=H-y-h,py=x;
         for(int ty=py/T;ty<=(py+w-1)/T;++ty)
@@ -99,6 +108,7 @@ class Tab5Framebuffer final : public Display {
             ESP_LOGW("RAITH","PPA rotation failed: %s; CPU fallback",esp_err_to_name(err));
             return false;
         }
+        staging_stale=false;
         for(auto& row:tiles)for(auto& t:row){t.initialized=true;t.dirty=true;}
         return true;
     }
@@ -157,14 +167,15 @@ public:
     ~Tab5Framebuffer() override {if(copy_client)esp_async_memcpy_uninstall(copy_client);if(copy_done)vSemaphoreDelete(copy_done);if(rotate_client)ppa_unregister_client(rotate_client);if(fill_client)ppa_unregister_client(fill_client);free(snapshot);free(data);}
     // Native portrait staging buffer. Caller must overwrite the complete frame
     // before end_native_frame(); no other drawing calls while it is borrowed.
-    uint16_t* begin_native_frame() {return valid()?data:nullptr;}
+    uint16_t* begin_native_frame() {if(!valid())return nullptr;sync_staging();return data;}
     bool clear_native_frame(uint16_t c) {
-        return valid() && hardware_fill(0,0,W,H,c);
+        if(!valid())return false;
+        sync_staging();return hardware_fill(0,0,W,H,c);
     }
     // Native portrait row coordinates; the caller owns the complete staging frame.
     bool clear_native_rows(uint16_t c,int first,int end) {
-        return valid() && first>=0 && first<=end && end<=W &&
-            (first==end || hardware_fill(first,0,end-first,H,c));
+        if(!valid()||first<0||first>end||end>W)return false;
+        sync_staging();return first==end || hardware_fill(first,0,end-first,H,c);
     }
     void enable_native_dma(bool enabled){native_dma_enabled=enabled;}
     bool last_present_dma() const {return last_dma;}
@@ -191,11 +202,13 @@ public:
     }
     uint32_t get_pixel(int x,int y) const override {
         if(!data || x<0 || x>=W || y<0 || y>=H)return 0;
+        if(staging_stale)return scanout[index(x,y)];
         return tiles[x/T][(H-1-y)/T].initialized ? data[index(x,y)] : background;
     }
     void clear(uint32_t c) override {
         if(!data) return;
-        const bool changed=background!=uint16_t(c);
+        const bool changed=staging_stale||background!=uint16_t(c);
+        staging_stale=false;
         background=uint16_t(c);
         for(auto& row:tiles)for(auto& t:row){
             if(changed || t.initialized)t.dirty=true;
@@ -238,8 +251,25 @@ public:
         }
         return snapshot;
     }
+    // Full landscape source, separate from the DSI buffer. CPU writes rotated
+    // tiles directly to scanout: no PPA staging or second frame copy. Like
+    // present(), this is not VSYNC page flipping; tearing remains possible.
+    // Do not call with outstanding staging writes; caller must own full frame.
+    esp_err_t present_full_direct(const uint16_t* src){
+        if(!valid()||!src||src==scanout||src==data||native_pending)return ESP_ERR_INVALID_ARG;
+        last_bytes=0;last_tiles=0;last_dma=false;
+        raith_tab5_rotate_rgb565(src,scanout,W,H);
+        const auto err=esp_cache_msync(scanout,Bytes,ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
+        // Even a cache-sync failure leaves CPU-visible scanout overwritten;
+        // force a full staging refresh before any later partial operation.
+        staging_stale=true;
+        if(err!=ESP_OK)return err;
+        last_bytes=Bytes;last_tiles=TX*TY;
+        return ESP_OK;
+    }
     esp_err_t present() {
         if(!data)return ESP_ERR_INVALID_STATE;
+        sync_staging();
         last_bytes=0;last_tiles=0;last_dma=false;
         if(native_pending){
             // Native caller produced a complete frame. Copy contiguous memory,
