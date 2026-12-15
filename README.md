@@ -202,3 +202,12 @@ Close releases the lease; destruction releases an unclosed handle. Distinct path
 remain accessible. Calls must still be serialized and the filesystem must outlive
 its handles. This is path lifetime protection, not a thread synchronization API.
 Hosted writes retain the existing immediate RFS1 snapshot persistence policy.
+
+## Mounted media (read-only)
+
+`raith_mounted_readonly.h` provides a portable stdio-backed Filesystem for
+trusted mounted volumes. It exposes bounded relative paths, seekable read-only
+File handles and whole-file reads. One stream per instance; no writes,
+formatting, directory listing or mount ownership. The platform mounts/unmounts
+the media separately and must preserve its lifetime. Host acceptance covers
+EOF, seek, capacity, traversal rejection and read-only enforcement.

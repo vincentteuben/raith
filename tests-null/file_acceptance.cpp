@@ -1,4 +1,5 @@
 #include "raith_linux_storage.h"
+#include "raith_mounted_readonly.h"
 #include <cassert>
 #include <cstdio>
 #include <memory>
@@ -71,5 +72,28 @@ int main(int argc,char** argv)
         assert(f->size(n)==R::Ok && n==0 && f->close()==R::Ok);
     }
     std::remove(argv[1]);
-    std::puts("RAITH FILE | range, modes, EOF, capacity and persistence PASS");
+    const auto root=std::string(argv[1])+".mount";
+    std::filesystem::create_directory(root);
+    {std::ofstream out(root+"/data.bin",std::ios::binary);out.write("abc",3);}
+    raith::MountedReadOnlyFilesystem mounted(root.c_str());
+    File* file=nullptr;
+    assert(mounted.open("../data.bin",File::Mode::Read,file)==R::InvalidArgument && !file);
+    assert(mounted.open("data.bin",File::Mode::Truncate,file)==R::AccessDenied && !file);
+    assert(mounted.open("data.bin",File::Mode::Read,file)==R::Ok && file);
+    std::unique_ptr<File> reader(file);
+    File* blocked=nullptr;
+    assert(mounted.open("data.bin",File::Mode::Read,blocked)==R::AccessDenied && !blocked);
+    uint32_t n=0;char buf[4]{};
+    assert(reader->size(n)==R::Ok && n==3);
+    assert(reader->seek(1)==R::Ok && reader->read(buf,3,n)==R::Ok && n==2 && !std::memcmp(buf,"bc",2));
+    assert(reader->read(buf,1,n)==R::Ok && n==0);
+    assert(reader->write("x",1,n)==R::AccessDenied && n==0);
+    assert(reader->seek(4)==R::InvalidArgument);
+    reader.reset();
+    assert(mounted.read("data.bin",buf,2,n)==R::BufferTooSmall && n==3);
+    assert(mounted.read("data.bin",buf,3,n)==R::Ok && n==3 && !std::memcmp(buf,"abc",3));
+    assert(mounted.remove("data.bin")==R::AccessDenied);
+    std::filesystem::remove(root+"/data.bin");
+    std::filesystem::remove(root);
+    std::puts("RAITH FILE | range, modes, EOF, capacity, persistence and mounted read-only PASS");
 }
