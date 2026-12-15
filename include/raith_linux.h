@@ -111,6 +111,7 @@ class Computer
     SDL_Gamepad* controller=nullptr;
     uint64_t anchor=0;
     bool initialized=false, running=true, stdin_open=true;
+    bool texture_valid=false;
     std::map<std::pair<SDL_TouchID,SDL_FingerID>,uint32_t> fingers;
     uint32_t next_finger=1;
 
@@ -295,9 +296,26 @@ public:
     }
     bool present() {
         const auto* p=static_cast<const uint8_t*>(display.pixels());
-        for(size_t i=0;i<native.size();++i) native[i]=(uint16_t(p[2*i])<<8)|p[2*i+1];
-        return SDL_UpdateTexture(texture,nullptr,native.data(),W*2)&&SDL_RenderClear(renderer)&&
-               SDL_RenderTexture(renderer,texture,nullptr,nullptr)&&SDL_RenderPresent(renderer);
+        int left=W,top=H,right=0,bottom=0;
+        // The native buffer is also the shadow of the last successful upload.
+        // Discover damage even when callers write directly through Display.
+        for(int y=0;y<H;++y) for(int x=0;x<W;++x) {
+            const size_t i=size_t(y)*W+x;
+            const uint16_t value=(uint16_t(p[2*i])<<8)|p[2*i+1];
+            if(native[i]==value && texture_valid) continue;
+            native[i]=value;
+            left=std::min(left,x); top=std::min(top,y);
+            right=std::max(right,x+1); bottom=std::max(bottom,y+1);
+        }
+        if(right>left && bottom>top) {
+            const SDL_Rect damage{left,top,right-left,bottom-top};
+            if(!SDL_UpdateTexture(texture,&damage,native.data()+size_t(top)*W+left,W*2)){
+                texture_valid=false;
+                return false;
+            }
+            texture_valid=true;
+        }
+        return SDL_RenderClear(renderer)&&SDL_RenderTexture(renderer,texture,nullptr,nullptr)&&SDL_RenderPresent(renderer);
     }
 };
 }
