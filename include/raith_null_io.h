@@ -1,6 +1,9 @@
 #pragma once
 #include "raith_null_base.h"
 #include "Filesystem.h"
+#if __has_include("File.h")
+#include "raith_file.h"
+#endif
 #include "Clock.h"
 #include "Network.h"
 #include "Socket.h"
@@ -57,6 +60,40 @@ class NullFilesystem final : public Filesystem
     }
 public:
     uint32_t free_bytes() const { return LIMIT-used; }
+#if __has_include("File.h")
+    Result open(const char* p, File::Mode mode, File*& out) override {
+        return detail::open_range(*this,p,mode,out);
+    }
+    Result read_at(const char* p,uint32_t offset,void* d,uint32_t cap,uint32_t& n) {
+        n=0;
+        if(!valid(p)||(!d&&cap))return Result::InvalidArgument;
+        auto it=files.find(p);
+        if(it==files.end())return Result::NotFound;
+        if(offset>it->second.size())return Result::InvalidArgument;
+        n=std::min<uint32_t>(cap,static_cast<uint32_t>(it->second.size())-offset);
+        if(n)std::memcpy(d,it->second.data()+offset,n);
+        return Result::Ok;
+    }
+    Result write_at(const char* p,uint32_t offset,const void* d,uint32_t count,uint32_t& n) {
+        n=0;
+        if(!valid(p)||(!d&&count))return Result::InvalidArgument;
+        auto it=files.find(p);
+        if(it==files.end())return Result::NotFound;
+        auto& bytes=it->second;
+        const auto old=static_cast<uint32_t>(bytes.size());
+        if(offset>old)return Result::InvalidArgument;
+        if(count>LIMIT-used+old-offset)return Result::NoSpace;
+        const auto end=offset+count;
+        if(end>old) {
+            try { bytes.resize(end); }
+            catch(const std::bad_alloc&) { return Result::NoSpace; }
+            used+=end-old;
+        }
+        if(count)std::memcpy(bytes.data()+offset,d,count);
+        n=count;
+        return Result::Ok;
+    }
+#endif
     Result create(const char* p,const void* d,uint32_t n) override { return put(p,d,n,false); }
     Result update(const char* p,const void* d,uint32_t n) override { return put(p,d,n,true); }
     Result read(const char* p,void* d,uint32_t cap,uint32_t& n) override {

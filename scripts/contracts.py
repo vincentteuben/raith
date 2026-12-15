@@ -4,7 +4,7 @@ import subprocess
 
 # The standalone iPad build uses .pio/contracts for an extracted ZIP.
 # Never clone over that directory or change its contents.
-revision = "b84042492a00d497d0939b10d534b3abf23e6bcb"
+revision = "dfc745064b8c35850cfd7b109e4a51248aeea5d0"
 root = os.path.join(env.subst("$PROJECT_DIR"), ".pio", "contracts-git")
 if not os.path.isdir(os.path.join(root, ".git")):
     subprocess.check_call(["git", "clone", "https://github.com/vincentteuben/PocketOS-Contracts.git", root])

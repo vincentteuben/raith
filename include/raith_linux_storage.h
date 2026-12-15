@@ -145,6 +145,24 @@ public:
     }
 
     uint32_t free_bytes() const { return contents.free_bytes(); }
+#if __has_include("File.h")
+    Result open(const char* p, File::Mode mode, File*& out) override {
+        return detail::open_range(*this,p,mode,out);
+    }
+    Result read_at(const char* p,uint32_t offset,void* d,uint32_t cap,uint32_t& n) {
+        return contents.read_at(p,offset,d,cap,n);
+    }
+    Result write_at(const char* p,uint32_t offset,const void* d,uint32_t count,uint32_t& n) {
+        n=0;
+        uint32_t accepted=0;
+        try {
+            auto r=mutate([&](auto& fs){return fs.write_at(p,offset,d,count,accepted);});
+            if(r==Result::Ok)n=accepted;
+            return r;
+        } catch(const std::bad_alloc&) { return Result::NoSpace; }
+          catch(const std::exception&) { return Result::IoError; }
+    }
+#endif
     Result create(const char* p,const void* d,uint32_t n) override
         { return mutate([&](auto& fs){return fs.create(p,d,n);}); }
     Result update(const char* p,const void* d,uint32_t n) override
