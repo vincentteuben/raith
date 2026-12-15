@@ -12,6 +12,13 @@
 #include <cstdlib>
 #include <stdexcept>
 
+#ifndef RAITH_HOST_WIDTH
+#define RAITH_HOST_WIDTH 800
+#endif
+#ifndef RAITH_HOST_HEIGHT
+#define RAITH_HOST_HEIGHT 480
+#endif
+
 namespace raith::linux_target {
 
 class HostAudio final : public Audio
@@ -95,7 +102,7 @@ public:
 // Hosted target, not a PocketOS application. Only the host sees SDL/POSIX.
 class Computer
 {
-    static constexpr int W=800,H=480;
+    static constexpr int W=RAITH_HOST_WIDTH,H=RAITH_HOST_HEIGHT;
     std::array<uint8_t,W*H*2> display_bytes{};
     std::array<uint16_t,W*H> native{};
     SDL_Window* window=nullptr;
