@@ -22,11 +22,12 @@ between every host implementation.
 
 Historical `sh build.sh` (iPad) and PlatformIO `linux` / `LLM` remain
 compatible. NULL uses the existing native contract acceptance rather than a
-new PlatformIO adapter. Embedded environments below are transitional
-compatibility paths, not new reference targets. Their qualification now
-starts in RAITH-Ports; keep source and existing build entry points until the
-independent port CI and downstream migration pass. No dependency from RAITH
-back into RAITH-Ports.
+new PlatformIO adapter. Embedded qualification now runs in RAITH-Ports. The reference
+PlatformIO configuration exposes only hosted/WASM environments and host tests.
+For historical hardware builds, use the explicit `platformio-legacy.ini`
+configuration (same source and settings). Hardware sources are retained for
+compatibility until other consumers have migrated. RAITH does not depend on
+RAITH-Ports.
 
 ## Start a C++ game on Linux
 
@@ -67,16 +68,18 @@ unchanged. See the kernel integration section for that separate boot path.
 - Linux: install SDL3 development libraries, then `pio run -e linux`.
 - Windows: make SDL3 MinGW headers and libraries available to the compiler/linker and SDL3.dll available at runtime, then `pio run -e windows`.
 - iPad / a-Shell: run `sh build.sh` from the repository root (Clang with wasm32 linker and Python 3; no PlatformIO, Git or Emscripten needed for the build). The script automatically starts the HTTP server after a successful build; open http://localhost:8080 in Safari or Chrome. Stop the server with Ctrl+C, or use `sh build.sh --build-only` to compile without starting it. The first build downloads the pinned contracts archive. On desktop, `pio run -e ipad -t wasm` remains available.
-- ESP32: initial hardware target M5Stack Tab5 (ESP32-P4), `pio run -e esp32`.
-- Arduino: initial hardware target Arduino Due, SPI ILI9341 (CS10/DC9/RST8), XPT2046 (CS7), `pio run -e arduino`. Calibrate touch endpoints for your panel.
+- ESP32: initial hardware target M5Stack Tab5 (ESP32-P4), `pio run -c platformio-legacy.ini -e esp32`.
+- Arduino: initial hardware target Arduino Due, SPI ILI9341 (CS10/DC9/RST8), XPT2046 (CS7), `pio run -c platformio-legacy.ini -e arduino`. Calibrate touch endpoints for your panel.
 
-- Arduino UNO R3: 128x64 monochrome I2C OLED (A4 SDA, A5 SCL). Build/upload with `pio run -e arduino_uno -t upload` for SSD1306; for SH1106 use `pio run -e arduino_uno_sh1106 -t upload`. The OLED address is detected at 0x3C/0x3D. A 1024-byte BPP1 framebuffer implements Display; nonzero demo colors are white and Touch returns no contacts. The UNO targets require hardware validation.
+- Arduino UNO R3: 128x64 monochrome I2C OLED (A4 SDA, A5 SCL). Build/upload with `pio run -c platformio-legacy.ini -e arduino_uno -t upload` for SSD1306; for SH1106 use `pio run -c platformio-legacy.ini -e arduino_uno_sh1106 -t upload`. The OLED address is detected at 0x3C/0x3D. A 1024-byte BPP1 framebuffer implements Display; nonzero demo colors are white and Touch returns no contacts. The UNO targets require hardware validation.
 
 The legacy common demo (other targets) draws a green rectangle and red touch markers. Linux uses the C++ game starter above. RGB565 storage is big endian per the contract. Arduino uses a 160x120 logical framebuffer scaled to 320x240 to fit RAM. The exact upstream contract revision is pinned by scripts/contracts.py.
 
 SDL3 dependencies must be installed locally. Target-specific changes require regression testing; see the commands below.
 
-## TAB5 driver
+## TAB5 driver (legacy compatibility)
+
+Current independent hardware qualification: [RAITH-Ports TAB5](https://github.com/vincentteuben/raith-ports/tree/main/targets/tab5).
 
 The default ESP32 target uses `Tab5Framebuffer` (1280x720 RGB565).
 It stages drawing in PSRAM in the physical portrait layout, tracks 32x32
@@ -100,8 +103,8 @@ This is not a panel refresh rate or a general performance guarantee.
 
 ```sh
 pio test -e test_native
-pio test -e test_tab5
-pio run -e esp32 -t upload
+pio test -c platformio-legacy.ini -e test_tab5
+pio run -c platformio-legacy.ini -e esp32 -t upload
 ```
 
 Native tests cover RGB565 byte order, clipping, fill, blit and touch contacts.
@@ -145,9 +148,11 @@ and corrupt image rejection. Existing RAITH applications remain compatible.
 
 ## CrowPanel ESP32-S3 (5-inch DIS07050H V2.0)
 
+Current independent qualification: [RAITH-Ports CrowPanel](https://github.com/vincentteuben/raith-ports/tree/main/targets/crowpanel). The following commands are the retained legacy route.
+
 ```sh
-pio run -e crowpanel -t upload
-pio device monitor -e crowpanel
+pio run -c platformio-legacy.ini -e crowpanel -t upload
+pio device monitor -b 115200
 ```
 
 Uses the exact same `src/application.cpp` Hello World starter and Game API
@@ -179,7 +184,7 @@ reversed axes were corrected in the decoder; verify the corrected orientation
 on hardware before accepting it.
 Touch absence is reported and Hello World still runs. Observe serial
 `TOUCH | ... x=... y=...` for down/move/release. For visual validation
-use `pio run -e crowpanel_touch -t upload` (same app with red host
+use `pio run -c platformio-legacy.ini -e crowpanel_touch -t upload` (same app with red host
 crosshair overlays at active touches); verify all four corners, multi-touch
 and release on the physical panel. Raw-coordinate decode and RGB565
 snapshot/clipping have native unit tests. CI builds both hardware variants;
@@ -189,8 +194,8 @@ No arcade changes in this step.
 ### Isolated CrowPanel I2C diagnostic
 
 ```sh
-pio run -e crowpanel_i2c -t upload
-pio device monitor -e crowpanel_i2c
+pio run -c platformio-legacy.ini -e crowpanel_i2c -t upload
+pio device monitor -b 115200
 ```
 
 This separate firmware does not start the LCD, PSRAM, ATUM or RAITH, does
@@ -207,7 +212,9 @@ firmware with the crowpanel or crowpanel_touch environment.
 
 
 ## Cardputer ADV K132-ADV (experimental)
-`pio run -e cardputer_adv -t upload` then `pio device monitor -e cardputer_adv`.
+
+Current independent qualification: [RAITH-Ports Cardputer](https://github.com/vincentteuben/raith-ports/tree/main/targets/cardputer-adv).
+`pio run -c platformio-legacy.ini -e cardputer_adv -t upload` then `pio device monitor -b 115200`.
 Use the accepted ATUM-ports G0 procedure; back up firmware/data before upload.
 No flash erase. The pinned Cardputer ATUM adapter retains its namespace;
 RAITH uses logical addresses 2048–3071, away from the BURNER test.

@@ -26,3 +26,9 @@ New hardware-specific development belongs in github.com/vincentteuben/raith-port
 following ATUM-Ports. Do not remove legacy hardware entry points or headers
 until independently built replacements and all dependent PocketOS targets pass.
 Never infer physical acceptance from compilation. Contracts remain upstream.
+
+Reference PlatformIO builds use platformio.ini. The historical hardware build
+profiles are explicitly isolated in platformio-legacy.ini; use the port
+repository for new hardware work. Keep historical source files until dependent
+consumers have been checked. Current GT911 host qualification belongs to
+RAITH-Ports; reference native tests retain portable framebuffer/contact checks.
