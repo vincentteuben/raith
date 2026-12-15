@@ -18,3 +18,11 @@ Do not claim an app has executed in a chat unless a real RAITH runtime actually 
 For MCP-hosted output, call `raith_maze` if available with a valid 20-column by 11-row layout. Do not supply arbitrary executable code to the MCP adapter; other app types require a new bounded runtime format or a reviewed local ES module.
 
 For the original KEHMRA crown, prefer the self-contained HTML release asset described in llms.txt. No MCP registration or server is required. For native chat preview, run the WASM probe if possible, then prefer the exact raith-inline.html release fragment using a supported host embedding mechanism. A passing minimal probe is not evidence that the full payload can be transferred or executed. If unsupported, link the actual HTML artifact for local browser execution. Do not invent a renderer, bypass sandbox restrictions or claim unsupported execution. For custom apps, replace llm/standalone/application.mjs and rebuild with the actual graphics runtime; never ask an LLM to regenerate the embedded WASM bytes.
+
+## Target ownership
+
+Use the common ATUM/RAITH reference names null, ubuntu, windows, ipad and llm.
+New hardware-specific development belongs in github.com/vincentteuben/raith-ports,
+following ATUM-Ports. Do not remove legacy hardware entry points or headers
+until independently built replacements and all dependent PocketOS targets pass.
+Never infer physical acceptance from compilation. Contracts remain upstream.

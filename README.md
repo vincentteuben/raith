@@ -4,6 +4,30 @@
 
 Portable application runtime implementing the real PocketOS-Contracts Display and Touch interfaces. No RASTA, KEHMRA or PocketOS dependency.
 
+## Reference target policy
+
+RAITH and [ATUM](https://github.com/vincentteuben/atum) share the same five
+reference target names. They exercise portable interfaces without requiring
+a particular embedded board. ATUM-Ports and [RAITH-Ports](https://github.com/vincentteuben/raith-ports)
+own additional platform qualification. Reference does not imply feature parity
+between every host implementation.
+
+| Reference target | RAITH entry point |
+| --- | --- |
+| NULL | `sh build.sh null` |
+| Ubuntu | `sh build.sh ubuntu` |
+| Windows | `sh build.sh windows` |
+| iPad / WASM | `sh build.sh ipad` |
+| LLM / WASM | `sh build.sh llm --crown-micro` |
+
+Historical `sh build.sh` (iPad) and PlatformIO `linux` / `LLM` remain
+compatible. NULL uses the existing native contract acceptance rather than a
+new PlatformIO adapter. Embedded environments below are transitional
+compatibility paths, not new reference targets. Their qualification now
+starts in RAITH-Ports; keep source and existing build entry points until the
+independent port CI and downstream migration pass. No dependency from RAITH
+back into RAITH-Ports.
+
 ## Start a C++ game on Linux
 
 Edit [src/application.cpp](src/application.cpp). This is the entire starter:

@@ -1,6 +1,17 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
+# Shared ATUM/RAITH reference target names. Keep the historical no-argument
+# iPad behavior and --build-only option for existing a-Shell users.
+case "${1:-}" in
+    null) shift; exec sh scripts/test_null.sh "$@" ;;
+    ubuntu|linux) shift; exec pio run -e ubuntu "$@" ;;
+    windows) shift; exec pio run -e windows "$@" ;;
+    llm|LLM) shift; exec sh llm/build.sh "$@" ;;
+    ipad) shift ;;
+    ""|--build-only) ;;
+    *) echo "Use null, ubuntu, windows, ipad or llm; embedded targets: RAITH-Ports" >&2; exit 2 ;;
+esac
 out=.pio/build/ipad
 contracts=.pio/contracts
 revision=b84042492a00d497d0939b10d534b3abf23e6bcb
