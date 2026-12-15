@@ -22,6 +22,9 @@ class ImageFilesystem final : public Filesystem
 {
     null_target::NullFilesystem contents;
     std::string path;
+#if __has_include("File.h")
+    detail::PathLeases leases;
+#endif
 
     static void collect(const null_target::NullFilesystem& fs, const std::string& dir,
                         std::vector<std::string>& names)
@@ -146,6 +149,23 @@ public:
 
     uint32_t free_bytes() const { return contents.free_bytes(); }
 #if __has_include("File.h")
+    Result acquire_path(const char* p,File::Mode mode) {
+        uint32_t size=0;
+        auto r=contents.get_size(p,size);
+        if(r!=Result::Ok && r!=Result::NotFound)return r;
+        if(!leases.acquire(p))return Result::AccessDenied;
+        try {
+            if(mode==File::Mode::CreateNew)
+                r=mutate([&](auto& fs){return fs.create(p,nullptr,0);});
+            else if(mode==File::Mode::Truncate) {
+                if(r==Result::Ok)r=mutate([&](auto& fs){return fs.update(p,nullptr,0);});
+                else if(r==Result::NotFound)r=mutate([&](auto& fs){return fs.create(p,nullptr,0);});
+            }
+            if(r!=Result::Ok)leases.release(p);
+            return r;
+        } catch(...) { leases.release(p); throw; }
+    }
+    void release_path(const std::string& p) { leases.release(p); }
     Result open(const char* p, File::Mode mode, File*& out) override {
         return detail::open_range(*this,p,mode,out);
     }
@@ -163,14 +183,26 @@ public:
           catch(const std::exception&) { return Result::IoError; }
     }
 #endif
-    Result create(const char* p,const void* d,uint32_t n) override
-        { return mutate([&](auto& fs){return fs.create(p,d,n);}); }
-    Result update(const char* p,const void* d,uint32_t n) override
-        { return mutate([&](auto& fs){return fs.update(p,d,n);}); }
-    Result remove(const char* p) override
-        { return mutate([&](auto& fs){return fs.remove(p);}); }
-    Result rename(const char* p,const char* q) override
-        { return mutate([&](auto& fs){return fs.rename(p,q);}); }
+    Result create(const char* p,const void* d,uint32_t n) override {
+#if __has_include("File.h")
+        if(leases.busy(p))return Result::AccessDenied;
+#endif
+        return mutate([&](auto& fs){return fs.create(p,d,n);}); }
+    Result update(const char* p,const void* d,uint32_t n) override {
+#if __has_include("File.h")
+        if(leases.busy(p))return Result::AccessDenied;
+#endif
+        return mutate([&](auto& fs){return fs.update(p,d,n);}); }
+    Result remove(const char* p) override {
+#if __has_include("File.h")
+        if(leases.busy(p))return Result::AccessDenied;
+#endif
+        return mutate([&](auto& fs){return fs.remove(p);}); }
+    Result rename(const char* p,const char* q) override {
+#if __has_include("File.h")
+        if(leases.busy(p)||leases.busy(q))return Result::AccessDenied;
+#endif
+        return mutate([&](auto& fs){return fs.rename(p,q);}); }
     Result read(const char* p,void* d,uint32_t c,uint32_t& n) override
         { return contents.read(p,d,c,n); }
     Result get_size(const char* p,uint32_t& n) const override

@@ -2,6 +2,8 @@
 #include "Filesystem.h"
 #include <new>
 #include <string>
+#include <set>
+#include <exception>
 
 namespace raith {
 namespace detail {
@@ -15,9 +17,12 @@ class RangeFile final : public File
     uint32_t cursor = 0;
     bool writable;
     bool closed = false;
+    bool owns_path = false;
 public:
     RangeFile(Backend& fs, const char* p, bool write)
         : backend(fs), path(p), writable(write) {}
+    ~RangeFile() override { close(); }
+    void attach() { owns_path=true; }
     Result read(void* data, uint32_t cap, uint32_t& n) override {
         n = 0;
         if(closed || (!data && cap)) return Result::InvalidArgument;
@@ -56,9 +61,24 @@ public:
         return closed ? Result::InvalidArgument : Result::Ok;
     }
     Result close() override {
+        if(owns_path) {
+            backend.release_path(path);
+            owns_path=false;
+        }
         closed = true;
         return Result::Ok;
     }
+};
+
+// Per-filesystem path leases. A lease is allocated before any create/truncate.
+// Serialized access is required by the contract.
+class PathLeases {
+    std::set<std::string,std::less<>> paths;
+public:
+    bool busy(const char* path) const { return path && paths.find(path)!=paths.end(); }
+    bool acquire(const char* path) { return paths.emplace(path).second; }
+    void release(const char* path) { auto i=paths.find(path); if(i!=paths.end())paths.erase(i); }
+    void release(const std::string& path) { release(path.c_str()); }
 };
 
 template<class Backend>
@@ -75,17 +95,15 @@ File::Result open_range(Backend& fs, const char* path, File::Mode mode, File*& o
     RangeFile<Backend>* handle = nullptr;
     try {
         handle = new RangeFile<Backend>(fs, path, mode != File::Mode::Read);
-        uint32_t size = 0;
-        auto r = fs.get_size(path, size);
-        if(mode == File::Mode::CreateNew) r = fs.create(path, nullptr, 0);
-        else if(mode == File::Mode::Truncate) {
-            if(r == R::Ok) r = fs.update(path, nullptr, 0);
-            else if(r == R::NotFound) r = fs.create(path, nullptr, 0);
-        }
+        auto r = fs.acquire_path(path,mode);
         if(r != R::Ok) { delete handle; return r; }
+        handle->attach();
     } catch(const std::bad_alloc&) {
         delete handle;
         return R::NoSpace;
+    } catch(const std::exception&) {
+        delete handle;
+        return R::IoError;
     }
     out = handle;
     return R::Ok;

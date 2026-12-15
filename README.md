@@ -193,3 +193,12 @@ submission. Two 64,800-byte internal buffers, no PSRAM. Cold reboot should show
 zero NVS writes. PASS does not verify physical panel readback. Keyboard and
 general application integration are not yet in scope. Build and hardware
 acceptance pending.
+
+## File stream ownership
+
+NULL and hosted ImageFilesystem enforce one active handle per path. Opening,
+replacing, deleting or renaming an actively leased path fails with AccessDenied.
+Close releases the lease; destruction releases an unclosed handle. Distinct paths
+remain accessible. Calls must still be serialized and the filesystem must outlive
+its handles. This is path lifetime protection, not a thread synchronization API.
+Hosted writes retain the existing immediate RFS1 snapshot persistence policy.

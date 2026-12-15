@@ -20,6 +20,9 @@ class NullFilesystem final : public Filesystem
 {
     std::map<std::string,std::vector<uint8_t>> files;
     uint32_t used=0;
+#if __has_include("File.h")
+    detail::PathLeases leases;
+#endif
     static constexpr uint32_t LIMIT=1024*1024;
     static bool valid(const char* p) {
         if(!p||!*p||*p=='/'||std::strlen(p)>255)return false;
@@ -61,6 +64,22 @@ class NullFilesystem final : public Filesystem
 public:
     uint32_t free_bytes() const { return LIMIT-used; }
 #if __has_include("File.h")
+    Result acquire_path(const char* p,File::Mode mode) {
+        if(!valid(p))return Result::InvalidArgument;
+        if(!leases.acquire(p))return Result::AccessDenied;
+        try {
+            uint32_t size=0;
+            auto r=get_size(p,size);
+            if(mode==File::Mode::CreateNew)r=put(p,nullptr,0,false);
+            else if(mode==File::Mode::Truncate) {
+                if(r==Result::Ok)r=put(p,nullptr,0,true);
+                else if(r==Result::NotFound)r=put(p,nullptr,0,false);
+            }
+            if(r!=Result::Ok)leases.release(p);
+            return r;
+        } catch(...) { leases.release(p); throw; }
+    }
+    void release_path(const std::string& p) { leases.release(p); }
     Result open(const char* p, File::Mode mode, File*& out) override {
         return detail::open_range(*this,p,mode,out);
     }
@@ -94,8 +113,18 @@ public:
         return Result::Ok;
     }
 #endif
-    Result create(const char* p,const void* d,uint32_t n) override { return put(p,d,n,false); }
-    Result update(const char* p,const void* d,uint32_t n) override { return put(p,d,n,true); }
+    Result create(const char* p,const void* d,uint32_t n) override {
+#if __has_include("File.h")
+        if(leases.busy(p))return Result::AccessDenied;
+#endif
+        return put(p,d,n,false);
+    }
+    Result update(const char* p,const void* d,uint32_t n) override {
+#if __has_include("File.h")
+        if(leases.busy(p))return Result::AccessDenied;
+#endif
+        return put(p,d,n,true);
+    }
     Result read(const char* p,void* d,uint32_t cap,uint32_t& n) override {
         if(!valid(p)||(!d&&cap))return Result::InvalidArgument;
         auto it=files.find(p);
@@ -106,6 +135,9 @@ public:
         return Result::Ok;
     }
     Result remove(const char* p) override {
+#if __has_include("File.h")
+        if(leases.busy(p))return Result::AccessDenied;
+#endif
         if(!valid(p))return Result::InvalidArgument;
         auto it=files.find(p);
         if(it==files.end())return Result::NotFound;
@@ -121,6 +153,9 @@ public:
         return Result::Ok;
     }
     Result rename(const char* from,const char* to) override {
+#if __has_include("File.h")
+        if(leases.busy(from)||leases.busy(to))return Result::AccessDenied;
+#endif
         if(!valid(from)||!valid(to)||parent_file(to))return Result::InvalidArgument;
         auto it=files.find(from);
         if(it==files.end())return Result::NotFound;

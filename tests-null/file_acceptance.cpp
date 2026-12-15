@@ -9,6 +9,15 @@ static void check(Filesystem& fs)
     File* raw=nullptr;
     assert(fs.open("stream",File::Mode::CreateNew,raw)==R::Ok && raw);
     std::unique_ptr<File> f(raw);
+    File* blocked=nullptr;
+    assert(fs.open("stream",File::Mode::Read,blocked)==R::AccessDenied && !blocked);
+    assert(fs.open("stream",File::Mode::Truncate,blocked)==R::AccessDenied && !blocked);
+    assert(fs.update("stream","bad",3)==R::AccessDenied);
+    assert(fs.remove("stream")==R::AccessDenied);
+    assert(fs.rename("stream","moved")==R::AccessDenied);
+    assert(fs.create("other","x",1)==R::Ok);
+    assert(fs.rename("other","stream")==R::AccessDenied);
+    assert(fs.remove("other")==R::Ok);
     uint32_t n=99;
     assert(f->write("abc",3,n)==R::Ok && n==3);
     assert(f->seek(1)==R::Ok && f->write("Z",1,n)==R::Ok && n==1);
@@ -30,7 +39,15 @@ static void check(Filesystem& fs)
     f.reset(raw);
     assert(f->write("x",1,n)==R::AccessDenied && n==0);
     assert(f->read(b,3,n)==R::Ok && n==3 && !std::memcmp(b,"aZc",3));
+    f.reset(); // destructor releases the lease even without explicit close
+    assert(fs.open("stream",File::Mode::Read,raw)==R::Ok);
+    f.reset(raw);
     assert(f->close()==R::Ok);
+    assert(fs.open("stream",File::Mode::Read,raw)==R::Ok);
+    std::unique_ptr<File> next(raw);
+    f.reset(); // destruction of an already closed handle cannot release next
+    assert(fs.open("stream",File::Mode::Read,blocked)==R::AccessDenied && !blocked);
+    assert(next->close()==R::Ok);
 }
 int main(int argc,char** argv)
 {
