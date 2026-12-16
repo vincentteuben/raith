@@ -1,5 +1,24 @@
 # RAITH
 
+## License — MIT
+
+RAITH is free to use, modify, distribute and commercialize under the [MIT License](LICENSE), including in closed-source products. Retain the copyright and permission notices as required by MIT. Third-party components retain their own licenses.
+
+### A little request from the creator
+
+<img src="license/crown.svg" alt="Vincent Teuben's original crown" width="100">
+
+If RAITH becomes part of your creation, I kindly ask you to display my original crown somewhere in your product, splash screen or About page, and credit me by name.
+
+This is a personal request, not a licensing requirement.
+
+Build whatever you dream of. Just leave a little sparkle.
+
+**Vincent Teuben**  
+vincentteuben@gmail.com
+
+Original artwork: [SVG](license/crown.svg) · [PNG](license/crown.png). See [attribution and project policy](license/ATTRIBUTION.md).
+
 **New apps:** [read llms.txt](llms.txt) and use the [current RAITH app template](llm/crown-micro/raith-app.html). ATUM is the target bootstrap, not the application API.
 
 Portable application runtime implementing the real PocketOS-Contracts Display and Touch interfaces. No RASTA, KEHMRA or PocketOS dependency.
